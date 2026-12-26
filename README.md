@@ -1,0 +1,73 @@
+# Farm Diary
+
+Keeps a diary of your farming in WoW Forever, all by itself. Every visit to a zone and every dungeon run becomes an entry with gold, time and gold per hour. There is no start button and nothing to forget. Where you loot nothing, there is no entry.
+
+## What it does
+
+**Tracks by itself**
+
+- A new entry for every zone you farm in and for every dungeon run.
+- The way back to your body, a trip to a vendor, a `/reload` or a disconnect does not tear a run apart. A reset instance is a new run.
+- Honest time: idle time and AFK do not count, and in zones the clock runs from the first to the last fight or loot.
+- Money, loot, quest gold, repairs, used food and potions, kills, deaths, bosses, experience and reputation.
+
+**Values your loot**
+
+- Prices from TradeSkillMaster (any price source or formula) or Auctionator, otherwise vendor prices.
+- Bound items count at the vendor price, and so do grey items and green gear unless you change it. The auction house cut can be subtracted.
+- Your own price for any item, or do not count it at all.
+- The value is fixed when you loot. Selling later does not count a second time.
+
+**Shows what it was worth**
+
+- A small window with gold per hour, your average at this place and whatever else you like to see. While the clock runs its frame is golden and a red dot blinks. Buttons pause the entry, open the diary and unfold the details with everything looted.
+- History with filters, search and sorting. Each entry shows its loot and how the gold came in over time.
+- Places side by side: average, best, number of visits, trend, time of day.
+- "Where is it worth it right now?" ranks your own places, if you like only for this time of day, solo or in a group.
+- Series: several runs of the same dungeon in a row, breaks included.
+- Compare, merge, split, name and annotate entries.
+- Gold goals with the time still needed, messages for records and valuable drops, a warning before the dungeon limit.
+- CSV export, a summary for the chat, and data for display bars such as Titan Panel.
+
+Available in English, German, French, Spanish, Portuguese and Russian.
+
+## Minimap button
+
+Left-click shows or hides the small window, right-click opens the menu with the diary, pause and all other actions. The button can be switched off in the settings.
+
+## Commands
+
+- `/farmdiary` or `/fdiary`: opens the diary
+- `/farmdiary bar`: shows or hides the small window
+- `/farmdiary pause`: pauses or continues the running entry
+- `/farmdiary finish`: finishes the running entry now and begins a new one
+- `/farmdiary history`, `places`, `settings`: opens that page
+
+## Good to know
+
+- Entries of a zone are saved three minutes after you left, those of a dungeon after twenty, in case you come back. They are listed right away. Both times can be changed.
+- Cities, battlegrounds and arenas are not tracked. Any other place can be excluded with a right-click.
+- Different wings of a dungeon are one place for the game. Name an entry to compare a wing or route on its own.
+- The newest 2,000 entries keep their full list of items, older ones keep all totals. This can be changed too.
+
+## Supported game versions
+
+WoW Forever only. Classic Era and other versions are not supported.
+
+## Installation
+
+Install it from [CurseForge](https://www.curseforge.com/wow/addons/farm-diary), e.g. with the CurseForge app.
+
+For a manual installation, note that the folder in your AddOns directory **must** be named `FarmDiary`, otherwise WoW will not load the addon:
+
+```bash
+cd "C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns"
+git clone https://github.com/byWulf/wow-farm-diary.git FarmDiary
+```
+
+Then `/reload` in game.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+The libraries in `Libs/` (LibStub, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0) are third-party code under their own licenses.

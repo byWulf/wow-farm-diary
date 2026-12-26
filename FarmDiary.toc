@@ -1,0 +1,37 @@
+## Interface: 16001
+## Title: Farm Diary
+## Notes: Keeps a diary of your farming by itself: gold per hour for every zone visit and every dungeon run, with history, comparison and tips.
+## Notes-deDE: Führt dein Farm-Tagebuch von selbst: Gold pro Stunde für jeden Zonenbesuch und jeden Instanzlauf, mit Verlauf, Vergleich und Tipps.
+## Author: byWulf
+## Version: @project-version@
+## X-License: MIT
+## IconTexture: Interface\Icons\INV_Misc_Coin_01
+## SavedVariables: FarmDiaryDB
+## OptionalDeps: TradeSkillMaster, Auctionator
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+Locales\enUS.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+
+Util.lua
+Prices.lua
+Store.lua
+Tracker.lua
+UI\Widgets.lua
+Alerts.lua
+Capture.lua
+UI\Bar.lua
+UI\Window.lua
+UI\Overview.lua
+UI\History.lua
+UI\Places.lua
+UI\Options.lua
+Core.lua

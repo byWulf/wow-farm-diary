@@ -1,0 +1,10 @@
+package-as: FarmDiary
+
+ignore:
+  - AGENTS.md
+  - CLAUDE.md
+  - tools
+
+optional-dependencies:
+  - tradeskill-master
+  - auctionator

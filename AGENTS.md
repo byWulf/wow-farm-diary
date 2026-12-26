@@ -1,0 +1,47 @@
+# AGENTS.md
+
+Farm Diary is a WoW Forever addon that records gold per hour for every zone visit and every instance run by itself. Documentation, comments and commits in English. WoW Forever only (interface 16001).
+
+**All code, texts and layout are our own.** Never copy from other gold trackers: some are GPL, others all rights reserved. Only the libraries in `Libs/` are third-party.
+
+**Not wanted (decided with the user):** auction house bookkeeping, inventory, monster database. No button for instance resets (the client ignores resets by addons).
+
+## Files
+
+- `Locales/`: `enUS.lua` is the base, the others override it. New text = add it to all six; the test checks keys and placeholders.
+- `Util.lua`: `Plain` (secret values), `Matcher` (client chat formats to patterns, any language), money and time as text
+- `Prices.lua`: value of an item, kind of an item
+- `Store.lua`: entries, compact log, statistics, merge/split, tips, goal, CSV. The entry fields are listed at its top.
+- `Tracker.lua`: where you are, life of a visit, time
+- `Capture.lua`: game events to numbers
+- `Alerts.lua`: toasts, chat lines, sharing
+- `UI/`: `Widgets.lua` (building blocks), `Bar.lua` (small window, minimap, broker), `Window.lua` (frame, filters), one file per tab
+- `tools/` (not packaged): `mock.lua` (mocked game), `test.lua`, `preview.lua` (windows as HTML with made-up data)
+
+## How tracking works
+
+- **Place:** zones `z<mapID>` (caves and floors climb to the zone), instances `i<instanceID>` plus `:<difficulty>` for non-normal dungeons. A label makes a group of its own (`key#label`).
+- **Visit:** `T.cur` at the place, `T.parked` left a short while ago. Coming back within the grace period continues it, afterwards `Close` writes it into the diary, if anything was looted. `FarmDiaryDB.live` keeps both across reloads and logouts.
+- **Instance copies:** the creature GUID contains the number of the copy (`uid`). On re-entry the continuation is kept apart (`v.prev`) until a creature shows the number: same copy = joined (`Whole`), another copy = the old run is closed. The reset message in the chat closes runs directly, but can be hidden from addons.
+- **Time:** active time grows only up to the last sign of life (`Touch`). A stretch longer than the idle limit never counts. Zones: first to last fight or loot. The log has slices of five minutes.
+- **Loot:** own lines of `CHAT_MSG_LOOT` and `CHAT_MSG_MONEY`. According to the client's API documentation they are not hidden in instances, unlike `CHAT_MSG_SYSTEM`. If a line is secret nevertheless, the loot window, the roll result and the money change replace it.
+- **Repairs** are shared among running, parked and saved visits since the last repair by active time.
+- **Values** are fixed at looting; settings only change the running visit (`Capture.Revalue`) and what is summed up (`S.Income`, `S.Costs`, `S.Time`).
+
+## Small window (decided by the user)
+
+Everything is reachable by visible buttons, no hidden click shortcuts and no tooltip with the numbers: details unfold below the buttons. Golden frame and blinking red dot = running (dark and steady while idle), inconspicuous black frame and gray pause sign = paused. The pause button carries a pause or play sign. Minimap button: left = small window, right = context menu (diary on top), coin icon.
+
+## Testing
+
+`luajit tools/test.lua` from the repo. Layout: `luajit tools/preview.lua TAB_HISTORY deDE > preview.html` (also `TAB_OVERVIEW`, `TAB_PLACES`, `TAB_SETTINGS`, `bar`), then a screenshot with headless Chrome. Text widths are only estimated there.
+
+Confirmed in the game (2026-12-26): zone visit with herbs and money, prices from TSM, pause, reload. Not yet confirmed: loot lines inside instances, group loot by roll, corpse run, reset, repair and consumable costs, subclass numbers of trade goods in Forever.
+
+## Installed copy
+
+Plain copy (not a clone) of the `.toc`, all `.lua` files, `Locales`, `UI` and `Libs` in `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\FarmDiary`. Then `/reload` (new files in an existing addon need a restart).
+
+## Releasing
+
+Not published yet. The user decides whether it goes to GitHub and CurseForge. Afterwards: `X-Curse-Project-ID` in the TOC, CurseForge link first under "Installation" in the README, repository secret `CF_API_TOKEN`; a pushed tag `vX.Y.Z` builds and uploads the release. Never edit `## Version` by hand.
