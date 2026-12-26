@@ -8,7 +8,7 @@ local function Is(what, got, want)
 	write(("FAILED %s: got %s, want %s\n"):format(what, tostring(got), tostring(want)))
 end
 local ns
-local function Fresh() FarmDiaryDB = nil G.instance, G.combat, G.speed, G.guid, G.group, G.afk = nil, false, 0, nil, 1, false
+local function Fresh() FarmDiaryDB = nil G.instance, G.combat, G.speed, G.guid, G.group, G.afk, G.taxi = nil, false, 0, nil, 1, false, false
 	G.zone = { map = 1449, name = "Un'Goro Crater" } G.unloaded = {} G.repair = 0 G.bags = {} G.money = 5000000 G.char = "Tester Example" ns = G.Load() end
 local function Reload() G.Event("PLAYER_LOGOUT") ns = G.Load() end
 local function Entries() return ns.db.entries end
@@ -75,6 +75,29 @@ Fresh() G.speed = 0
 Fight(60) G.Loot(13464) G.Wait(1000) Fight(60) G.Loot(13464)
 ns.Tracker.Finish()
 Is("idle", math.abs(Entries()[1].active - 120) <= 3, true)
+
+-- flight: the clock stands, zones below get no entry, a landing in the same zone continues
+Fresh()
+Fight(60) G.Loot(13464, 1)
+do
+	local cur, active, total = ns.Tracker.cur
+	G.speed, G.taxi = 30, true G.Wait(3)
+	Is("in flight", ns.Tracker.cur, nil) Is("why flight", ns.Tracker.why, "flight")
+	active, total = cur.active, cur.total
+	G.Go(1450, "Moonglade") G.Wait(60)
+	Is("zone below", ns.Tracker.cur, nil)
+	Is("only the farmed zone is parked", #ns.Tracker.parked, 1)
+	G.zone = { map = 1449, name = "Un'Goro Crater" } G.Wait(60)
+	Is("flight does not count", cur.active == active and cur.total == total, true)
+	G.speed, G.taxi = 0, false G.Wait(3)
+	Is("landed, continued", ns.Tracker.cur, cur) Is("running again", ns.Tracker.paused, false)
+	ns.Tracker.TogglePause() G.taxi = true G.Wait(20) G.taxi = false G.Wait(3)
+	Is("pause by hand survives the flight", ns.Tracker.cur == cur and ns.Tracker.paused, true)
+	ns.Tracker.TogglePause()
+	-- landing somewhere else: a new visit, the old one is written after its grace period
+	G.taxi = true G.Wait(100) G.Go(1450, "Moonglade") G.taxi = false G.Wait(200)
+	Is("new place after the flight", ns.Tracker.cur and ns.Tracker.cur.key, "z1450") Is("old entry saved", #Entries(), 1)
+end
 
 -- city: nothing is tracked
 Fresh() G.Go(1453, "Stormwind") G.Loot(13464) G.Wait(5)

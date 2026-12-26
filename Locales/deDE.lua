@@ -20,7 +20,7 @@ for key, text in pairs({
 
 	BAR_AVERAGE = "Dein Schnitt hier", BAR_SPLIT = "Geld + Beute", BAR_VENDOR = "Zu Händlerpreisen", BAR_LIMIT = "Inis diese Stunde",
 	XP_HOUR = "EP/h", REP_HOUR = "Ruf/h", FIRST_TIME = "zum ersten Mal hier", PAUSED = "Pause",
-	WHY_CITY = "In der Stadt", WHY_PVP = "Spieler gegen Spieler", WHY_IGNORED = "Ignorierter Ort", WHY_UNKNOWN = "Warte ...",
+	WHY_FLIGHT = "Im Flug", WHY_CITY = "In der Stadt", WHY_PVP = "Spieler gegen Spieler", WHY_IGNORED = "Ignorierter Ort", WHY_UNKNOWN = "Warte ...",
 	PAUSE = "Pausieren", RESUME = "Fortsetzen", FINISH = "Eintrag jetzt abschließen", DISCARD = "Verwerfen", DISCARD_ASK = "Den laufenden Eintrag ohne Speichern verwerfen?",
 	SET_LABEL = "Eintrag benennen", SHARE_MENU = "Teilen", IGNORE_PLACE = "Diesen Ort nie aufzeichnen", BAR_SHOW = "Anzeigen",
 	BAR_COMPACT = "Nur eine Zeile", BAR_LOCK = "Position sperren", BAR_AUTOHIDE = "Ausblenden, wo nichts aufgezeichnet wird", OPEN_DIARY = "Tagebuch öffnen",

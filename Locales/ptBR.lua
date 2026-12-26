@@ -16,7 +16,7 @@ for key, text in pairs({
 	CAT_GEAR = "Equipamento", CAT_RECIPE = "Receitas", CAT_GOODS = "Materiais", CAT_OTHER = "Outros",
 	BAR_AVERAGE = "Sua média aqui", BAR_SPLIT = "Dinheiro + saque", BAR_VENDOR = "A preço de mercador", BAR_LIMIT = "Masmorras nesta hora",
 	XP_HOUR = "XP/h", REP_HOUR = "Reputação/h", FIRST_TIME = "primeira visita", PAUSED = "pausado",
-	WHY_CITY = "Em uma cidade", WHY_PVP = "Jogador contra jogador", WHY_IGNORED = "Lugar ignorado", WHY_UNKNOWN = "Aguardando...",
+	WHY_FLIGHT = "Em voo", WHY_CITY = "Em uma cidade", WHY_PVP = "Jogador contra jogador", WHY_IGNORED = "Lugar ignorado", WHY_UNKNOWN = "Aguardando...",
 	PAUSE = "Pausar", RESUME = "Continuar", FINISH = "Encerrar registro agora", DISCARD = "Descartar", DISCARD_ASK = "Descartar o registro atual sem salvar?",
 	SET_LABEL = "Dar nome ao registro", SHARE_MENU = "Compartilhar", IGNORE_PLACE = "Nunca registrar este lugar", BAR_SHOW = "Mostrar",
 	BAR_COMPACT = "Apenas uma linha", BAR_LOCK = "Travar posição", BAR_AUTOHIDE = "Ocultar onde nada é registrado", OPEN_DIARY = "Abrir o diário",

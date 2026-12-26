@@ -22,7 +22,7 @@ local L = {
 	-- small window
 	BAR_AVERAGE = "Your average here", BAR_SPLIT = "Money + loot", BAR_VENDOR = "At vendor prices", BAR_LIMIT = "Dungeons this hour",
 	XP_HOUR = "XP/h", REP_HOUR = "Reputation/h", FIRST_TIME = "first time here", PAUSED = "paused",
-	WHY_CITY = "In a city", WHY_PVP = "Player versus player", WHY_IGNORED = "Ignored place", WHY_UNKNOWN = "Waiting...",
+	WHY_FLIGHT = "On a flight path", WHY_CITY = "In a city", WHY_PVP = "Player versus player", WHY_IGNORED = "Ignored place", WHY_UNKNOWN = "Waiting...",
 	PAUSE = "Pause", RESUME = "Resume", FINISH = "Finish entry now", DISCARD = "Discard", DISCARD_ASK = "Discard the running entry without saving it?",
 	SET_LABEL = "Name this entry", SHARE_MENU = "Share", IGNORE_PLACE = "Never track this place", BAR_SHOW = "Show",
 	BAR_COMPACT = "One line only", BAR_LOCK = "Lock position", BAR_AUTOHIDE = "Hide where nothing is tracked", OPEN_DIARY = "Open diary",

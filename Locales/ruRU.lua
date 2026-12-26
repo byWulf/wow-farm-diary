@@ -17,7 +17,7 @@ for key, text in pairs({
 	CAT_GEAR = "Экипировка", CAT_RECIPE = "Рецепты", CAT_GOODS = "Материалы", CAT_OTHER = "Прочее",
 	BAR_AVERAGE = "Ваше среднее здесь", BAR_SPLIT = "Деньги + добыча", BAR_VENDOR = "По цене торговца", BAR_LIMIT = "Подземелий за час",
 	XP_HOUR = "Опыт/ч", REP_HOUR = "Репутация/ч", FIRST_TIME = "первый визит", PAUSED = "пауза",
-	WHY_CITY = "В городе", WHY_PVP = "Игрок против игрока", WHY_IGNORED = "Место не учитывается", WHY_UNKNOWN = "Ожидание...",
+	WHY_FLIGHT = "В полёте", WHY_CITY = "В городе", WHY_PVP = "Игрок против игрока", WHY_IGNORED = "Место не учитывается", WHY_UNKNOWN = "Ожидание...",
 	PAUSE = "Пауза", RESUME = "Продолжить", FINISH = "Завершить запись", DISCARD = "Отбросить", DISCARD_ASK = "Отбросить текущую запись без сохранения?",
 	SET_LABEL = "Назвать запись", SHARE_MENU = "Поделиться", IGNORE_PLACE = "Никогда не учитывать это место", BAR_SHOW = "Показывать",
 	BAR_COMPACT = "Только одна строка", BAR_LOCK = "Закрепить положение", BAR_AUTOHIDE = "Скрывать, где нет учёта", OPEN_DIARY = "Открыть дневник",

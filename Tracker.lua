@@ -14,7 +14,7 @@ local OFFLINE_GAP = 1800 -- logged out longer than this: the visit is over
 
 T.cur = nil     -- visit at the current place
 T.parked = {}   -- visits left a short while ago
-T.why = nil     -- why nothing is tracked: "city", "pvp", "ignored"
+T.why = nil     -- why nothing is tracked: "flight", "city", "pvp", "ignored"
 T.paused = false
 
 -- Capitals: nothing is farmed there. (Other places can be excluded in the game.)
@@ -42,6 +42,8 @@ function T.Resolve()
 			if difficultyName and difficultyName ~= "" then place.name = name .. " (" .. difficultyName .. ")" end
 		end
 	else
+		-- On a flight path: neither the flight nor the zones below belong to an entry
+		if ns.Plain(UnitOnTaxi("player")) then return false, "flight" end
 		local map = ns.Plain(C_Map.GetBestMapForUnit("player"))
 		local info = map and C_Map.GetMapInfo(map)
 		-- caves and floors belong to the zone around them
@@ -227,6 +229,8 @@ function T.Update()
 			AddTotal(old, now)
 		end
 		T.cur = nil
+		-- (paused by hand, then a flight within the zone: still paused after the landing)
+		old.held = T.paused and why == "flight" or nil
 		Park(old)
 	end
 	T.paused = false
@@ -244,7 +248,10 @@ function T.Update()
 				AddActive(back, now, back.away)
 			end
 		end
+		if back and back.held then T.paused = true end
+		for _, v in ipairs(T.parked) do v.held = nil end
 		T.cur = back or New(place)
+		T.cur.held = nil
 		T.cur.seen, T.cur.last = now, now
 		if not back then
 			if place.kind == "run" then
