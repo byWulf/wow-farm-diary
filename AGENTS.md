@@ -44,4 +44,4 @@ Plain copy (not a clone) of the `.toc`, all `.lua` files, `Locales`, `UI` and `L
 
 ## Releasing
 
-Not published yet. The user decides whether it goes to GitHub and CurseForge. Afterwards: `X-Curse-Project-ID` in the TOC, CurseForge link first under "Installation" in the README, repository secret `CF_API_TOKEN`; a pushed tag `vX.Y.Z` builds and uploads the release. Never edit `## Version` by hand.
+CurseForge project 1906703 (`farm-diary`), ID in the TOC as `X-Curse-Project-ID`. The upload needs the repository secret `CF_API_TOKEN`. A pushed tag `vX.Y.Z` builds and uploads the release (`.github/workflows/release.yml`, BigWigs packager). Never edit `## Version` by hand.

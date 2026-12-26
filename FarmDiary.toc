@@ -5,6 +5,7 @@
 ## Author: byWulf
 ## Version: @project-version@
 ## X-License: MIT
+## X-Curse-Project-ID: 1906703
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## SavedVariables: FarmDiaryDB
 ## OptionalDeps: TradeSkillMaster, Auctionator
