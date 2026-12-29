@@ -8,6 +8,9 @@ ns.Bar = B
 local WIDTH = 260
 local frame
 
+-- Costs have a minus only if they are subtracted (setting deductCosts)
+local function Cost(copper) return ns.db.settings.deductCosts and -copper or copper end
+
 -- Optional lines under the main numbers: key, title, text (nil hides the line) and another title
 B.LINES = {
 	{ "average", L.BAR_AVERAGE, function(v)
@@ -17,8 +20,8 @@ B.LINES = {
 		return ns.MoneyShort(average) .. (delta ~= "" and "  " .. delta or "")
 	end },
 	{ "loot", L.BAR_SPLIT, function(v) return ns.MoneyShort(v.coin) .. " + " .. ns.MoneyShort(v.loot) end },
+	{ "costs", L.COSTS, function(v) return v.repair + v.use > 0 and ns.MoneyShort(Cost(v.repair + v.use)) or nil end },
 	{ "vendor", L.BAR_VENDOR, function(v) return ns.MoneyShort(v.coin + v.vendor) end },
-	{ "costs", L.COSTS, function(v) return v.repair + v.use > 0 and ns.MoneyShort(v.repair + v.use) or nil end },
 	{ "kills", L.KILLS, function(v)
 		if v.kills == 0 then return nil end
 		return v.kills .. "  |cff999999" .. L.PER_HOUR:format(ns.Round(v.kills * 3600 / math.max(S.Time(v), 60))) .. "|r"
@@ -106,7 +109,6 @@ end
 local function Details(v)
 	local lines = { { L.COIN, ns.Money(v.coin) }, { L.LOOT, ns.Money(v.loot) } }
 	if v.quest > 0 then lines[#lines + 1] = { L.QUESTS, ns.Money(v.quest) } end
-	if v.repair + v.use > 0 then lines[#lines + 1] = { L.COSTS, ns.Money(-v.repair - v.use) } end
 	lines[#lines + 1] = { L.TIME_ACTIVE, ns.Duration(T.cur == v and T.LiveActive(v) or v.active) }
 	lines[#lines + 1] = { L.TIME_TOTAL, ns.Duration(v.total) }
 	-- reputation by faction, and where it came from
@@ -128,6 +130,19 @@ local function Details(v)
 		if faction then
 			lines[#lines + 1] = { L.REP_PAID, ns.Gain(paid) .. (others > 0 and " (" .. L.REP_MORE:format(others) .. ")" or "") }
 		end
+	end
+	-- every single cost
+	if v.repair + v.use > 0 then
+		lines[#lines + 1] = ""
+		lines[#lines + 1] = { L.COSTS, ns.Money(Cost(v.repair + v.use)) }
+		if v.repair > 0 then lines[#lines + 1] = { "   |cffffffff" .. L.REPAIR .. "|r", ns.MoneyShort(Cost(v.repair)) } end
+		local used, rest = S.Used(v)
+		for index = 1, math.min(#used, MOST_ITEMS) do
+			local item = used[index]
+			lines[#lines + 1] = { "   |cffffffff" .. item.count .. "x|r " .. ns.ItemText(item.id), ns.MoneyShort(Cost(item.value)) }
+		end
+		if #used > MOST_ITEMS then lines[#lines + 1] = { "   " .. L.MORE_ITEMS:format(#used - MOST_ITEMS), "" } end
+		if rest > 0 then lines[#lines + 1] = { "   |cffffffff" .. L.CONSUMABLES .. "|r", ns.MoneyShort(Cost(rest)) } end
 	end
 	local items = S.Items(T.cur)
 	if #items > 0 then lines[#lines + 1] = "" end

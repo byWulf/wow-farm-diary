@@ -9,7 +9,7 @@ Keeps a diary of your farming in WoW Forever, all by itself. Every visit to a zo
 - A new entry for every zone you farm in and for every dungeon run.
 - The way back to your body, a trip to a vendor, a `/reload` or a disconnect does not tear a run apart. A reset instance is a new run.
 - Honest time: the clock runs from the first to the last loot, in zones and dungeons alike. Waiting for a respawn in between counts, the way there and back does not.
-- Money, loot, quest gold, repairs, used food and potions, kills, deaths, bosses, experience and reputation.
+- Money, loot, quest gold, repairs, used food, potions and reagents (each listed with its price), kills, deaths, bosses, experience and reputation.
 
 **Values your loot**
 

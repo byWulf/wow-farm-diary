@@ -27,6 +27,7 @@ Farm Diary is a WoW Forever addon that records gold per hour for every zone visi
 - **Time (decided by the user):** `active` runs from the first to the last loot, zones and runs alike, and never pauses by itself in between: camping a respawn is farming. No idle or AFK detection. Leaving cuts the end off (`Crop`), coming back restores it (`Uncrop`). "Loot" = items, money, reputation not from quests (`Earned`). The very first loot counts up to 30 seconds. Not counted: pauses by hand, other zones, cities, flights. The log has slices of five minutes.
 - **Loot:** own lines of `CHAT_MSG_LOOT` and `CHAT_MSG_MONEY`. According to the client's API documentation they are not hidden in instances, unlike `CHAT_MSG_SYSTEM`. If a line is secret nevertheless, the loot window, the roll result and the money change replace it.
 - **Repairs** are shared among running, parked and saved visits since the last repair by active time.
+- **Used items** are kept per item in `used` (`S.Used`); `use` is their sum, plus what entries from before 1.2 used. In the small window the costs always stand under money + loot, and the details list each one.
 - **Values** are fixed at looting; settings only change the running visit (`Capture.Revalue`) and what is summed up (`S.Income`, `S.Costs`, `S.Time`).
 - Flight paths (`UnitOnTaxi`) are treated like a city: the visit is parked at takeoff and continues if you land in the same zone within the grace period. A pause by hand survives such a flight (`held`).
 

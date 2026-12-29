@@ -365,7 +365,11 @@ local function CheckBags()
 	if not before or not Active() or Busy() or GetTime() - destroyed < 2 then return end
 	for id, count in pairs(before) do
 		local used = count - (bags[id] or 0)
-		if used > 0 then T.cur.use = T.cur.use + ns.Round(P.Cost(id) * used) end
+		if used > 0 then
+			local cost = ns.Round(P.Cost(id) * used)
+			T.cur.use = T.cur.use + cost
+			S.AddUsed(T.cur, id, used, cost)
+		end
 	end
 end
 

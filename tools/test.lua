@@ -206,6 +206,27 @@ G.repair = 8000 G.Event("MERCHANT_SHOW") G.repair = 0 G.money = G.money - 8000 G
 G.Event("MERCHANT_CLOSED") G.Wait(3)
 ns.Tracker.Finish() Is("quest gold alone is no entry", #Entries(), 0)
 
+-- every cost by itself
+Fresh() G.bags = { { 13446, 5 } } G.Event("BAG_UPDATE_DELAYED") G.Wait(2) Fight(40) G.Loot(12363)
+do
+	local function Text(part) for _, row in ipairs(FarmDiaryBar.rows) do if row.left.shown and row.left.text:find(part, 1, true) then return row.right.text end end end
+	ns.db.settings.expanded = true ns.Bar.Update() Is("no costs, no line", Text(ns.L.COSTS), nil)
+	for left = 4, 2, -1 do G.bags = { { 13446, left } } G.Event("BAG_UPDATE_DELAYED") G.Wait(2) end
+	local cur = ns.Tracker.cur
+	Is("used count", cur.used[13446][1], 3) Is("used value", cur.used[13446][2], 36000)
+	cur.repair, cur.use = 5000, cur.use + 700 ns.Bar.Update() -- 700: used before the items were kept
+	Is("costs above", Text(ns.L.COSTS), ns.MoneyShort(-41700)) Is("repair listed", Text(ns.L.REPAIR), ns.MoneyShort(-5000))
+	Is("item listed", Text("3x|r"), ns.MoneyShort(-36000)) Is("rest listed", Text(ns.L.CONSUMABLES), ns.MoneyShort(-700))
+	ns.db.settings.deductCosts = false ns.Bar.Update() Is("no minus if not subtracted", Text(ns.L.COSTS), ns.MoneyShort(41700)) ns.db.settings.deductCosts = true
+	ns.db.settings.expanded = false ns.Bar.Update() Is("costs without details", Text(ns.L.COSTS), ns.MoneyShort(-41700)) Is("repair only in the details", Text(ns.L.REPAIR), nil)
+	Fight(400) G.Loot(12363) G.Wait(2) ns.Tracker.Finish()
+	local e = Entries()[1] Is("saved", e.used[13446][1], 3) local use = e.use
+	local a, b = ns.Store.Split(e.id, 1) Is("split keeps the sum", a.use + b.use, use)
+	Is("split keeps the count", (a.used and a.used[13446][1] or 0) + (b.used and b.used[13446][1] or 0), 3)
+	local whole = ns.Store.Merge({ a.id, b.id }) Is("merged count", whole.used[13446][1], 3) Is("merged value", whole.used[13446][2], 36000) Is("merged sum", whole.use, use)
+	ns.UI.Open("TAB_HISTORY") ns.UI.Toggle()
+end
+
 -- relog after a long break closes the visit; other characters' visits are closed too
 Fresh() Fight(60) G.Loot(12363) G.Event("PLAYER_LOGOUT") G.ticker = nil G.now = G.now + 600
 ns = G.Load() Is("short break goes on", ns.Tracker.cur.loot, 247000) Is("break is no time", ns.Tracker.cur.total <= 62, true)
@@ -357,8 +378,10 @@ G.Go(1450, "Moonglade") G.Wait(1300) Is("saved", #Entries(), 1)
 for _, tab in ipairs(ns.UI.order) do ns.UI.Open(tab) end
 G.questie = true Reload() G.Wait(12) Near("added later", Rep(Entries()[1], AD), 130)
 local first, second = ns.Store.Rep(Entries()[1])[AD], nil
-Is("talks about it", ns.db.version, 2)
+Is("talks about it", ns.db.version, 3)
 FarmDiaryDB.version, FarmDiaryDB.settings.lines.rep = 1, false Reload() Is("line switched on once", ns.db.settings.lines.rep, true)
+FarmDiaryDB.version, FarmDiaryDB.settings.lines.rep, FarmDiaryDB.settings.lines.costs = 2, false, false Reload() Is("costs line switched on once", ns.db.settings.lines.costs, true) Is("others stay", ns.db.settings.lines.rep, false)
+FarmDiaryDB.settings.lines.costs = false Reload() Is("stays off by hand", ns.db.settings.lines.costs, false)
 ns.db.settings.lines.rep = false Reload() Is("and stays off", ns.db.settings.lines.rep, false)
 
 -- thousands of entries stay quick

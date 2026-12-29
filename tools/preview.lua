@@ -35,7 +35,7 @@ for i = 70, 1, -1 do
 	local start = G.now - i * 36000 + math.random(9000)
 	ns.db.entries[#ns.db.entries + 1] = { id = 1000 - i, kind = z[3], key = z[1], char = i % 5 == 0 and "Other Example" or "Tester Example", level = 60, start = start, stop = start + slices * 300,
 		total = slices * 300, active = active, coin = coin, loot = loot, vendor = math.floor(loot / 9), quest = i % 9 == 0 and 9500 or 0, repair = i % 3 == 0 and 7300 or 0, use = i % 4 == 0 and 12000 or 0,
-		xp = 0, kills = math.random(20, 160), deaths = i % 7 == 0 and 1 or 0, grp = z[3] == "run" and 5 or 1, log = ns.Store.Pack(v.b), note = i == 3 and "Mit Trank des Kräuterkundigen" or nil,
+		used = i % 4 == 0 and { [13446] = { 1, 12000 } } or nil, xp = 0, kills = math.random(20, 160), deaths = i % 7 == 0 and 1 or 0, grp = z[3] == "run" and 5 or 1, log = ns.Store.Pack(v.b), note = i == 3 and "Mit Trank des Kräuterkundigen" or nil,
 		rp = true, rep = z[1] == "i5" and { [G.factions[529][1]] = math.random(100, 400) } or z[1] == "z3" and { [G.factions[576][1]] = 450, [G.factions[529][1]] = 20 } or nil,
 		irep = z[1] == "i5" and { [G.factions[529][1]] = math.random(20, 200) } or nil,
 		bosses = z[3] == "run" and { { "Baron Rivendare", 700 } } or nil }
@@ -50,6 +50,7 @@ ns.db.places.z1449 = { name = "Un'Goro Crater", kind = "zone" }
 G.combat = true G.Wait(700) G.Loot(13464, 3, 2366) G.Loot(13466, 2) G.Event("CHAT_MSG_MONEY", "You loot 2 Gold, 5 Silver") for _ = 1, 40 do G.Event("PARTY_KILL") end
 G.Loot(12843, 3) G.Loot(273050, 4) for _ = 1, 3 do G.Event("CHAT_MSG_COMBAT_FACTION_CHANGE", FACTION_STANDING_INCREASED:format(G.factions[529][1], 110)) end
 G.Wait(3) G.Event("QUEST_TURNED_IN", 5402, 0, 0) G.Event("CHAT_MSG_COMBAT_FACTION_CHANGE", FACTION_STANDING_INCREASED:format(G.factions[529][1], 25)) G.Wait(3)
+ns.Tracker.cur.repair, ns.Tracker.cur.use = 4200, 36900 ns.Store.AddUsed(ns.Tracker.cur, 13446, 3, 36000) ns.Store.AddUsed(ns.Tracker.cur, 14047, 5, 900)
 ns.UI.filter.period = 30
 local root
 if tab == "bar" then

@@ -183,7 +183,7 @@ local function Close(v)
 	local e = {
 		id = v.id, kind = v.kind, key = v.key, char = v.char, level = v.level, start = v.start, stop = v.stop,
 		total = max(v.total, v.active), active = v.active, coin = v.coin, loot = v.loot, vendor = v.vendor,
-		quest = v.quest, repair = v.repair, use = v.use, xp = v.xp, kills = v.kills, deaths = v.deaths,
+		quest = v.quest, repair = v.repair, use = v.use, used = Filled(v.used), xp = v.xp, kills = v.kills, deaths = v.deaths,
 		rep = Filled(v.rep), irep = Filled(v.irep), paid = Filled(v.paid), give = Filled(v.give), wait = v.wait, rp = v.rp, bosses = #v.bosses > 0 and v.bosses or nil,
 		grp = v.grp, label = v.label, note = v.note, log = S.Pack(v.b),
 	}

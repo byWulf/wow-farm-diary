@@ -13,7 +13,7 @@ local DEFAULTS = {
 		quality = { [0] = "vendor", [1] = "market", [2] = "market", [3] = "market", [4] = "market" },
 		timeBase = "active", zoneGrace = 3, runGrace = 20, minTime = 0, minValue = 0, travel = false, keepItems = 2000,
 		bar = true, barScale = 100, compact = false, expanded = false, locked = false, autoHide = false,
-		lines = { average = true, loot = true, vendor = false, costs = false, kills = false, xp = false, rep = true, limit = true, goal = true },
+		lines = { average = true, loot = true, vendor = false, costs = true, kills = false, xp = false, rep = true, limit = true, goal = true },
 		chat = true, records = true, sound = true, limitWarning = true, dropAlert = 5,
 	},
 }
@@ -63,11 +63,13 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 frame:SetScript("OnEvent", function(_, event, name)
 	if event == "ADDON_LOADED" then
 		if name ~= ADDON then return end
-		local old = FarmDiaryDB and FarmDiaryDB.version or 2
+		local old = FarmDiaryDB and FarmDiaryDB.version or 3
 		FarmDiaryDB = ns.Fill(FarmDiaryDB or {}, DEFAULTS)
 		ns.db = FarmDiaryDB
 		-- 2: the reputation line, off so far, is shown wherever there is any reputation
-		if old < 2 then ns.db.version, ns.db.settings.lines.rep = 2, true end
+		if old < 2 then ns.db.settings.lines.rep = true end
+		-- 3: so are the costs, the gold per hour cannot be understood without them
+		if old < 3 then ns.db.version, ns.db.settings.lines.costs = 3, true end
 	elseif event == "PLAYER_LOGIN" then
 		Start()
 	elseif event == "PLAYER_LOGOUT" then

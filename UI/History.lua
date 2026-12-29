@@ -235,6 +235,7 @@ local function BuildDetail(page)
 	detail.chart:SetPoint("TOPLEFT", 10, -190)
 	detail.items = W.List(body, 286, 166, {
 		{ 200, "LEFT", function(item)
+			if item.used then return "|cff999999" .. L.CONSUMABLES .. ":|r " .. item.count .. "x " .. ns.ItemText(item.id) end
 			return item.count .. "x " .. ns.ItemText(item.id) .. (ns.db.ignoredItems[item.id] and " |cff777777(" .. L.IGNORED .. ")|r" or "")
 		end },
 		{ 68, "RIGHT", function(item)
@@ -245,14 +246,14 @@ local function BuildDetail(page)
 	}, {
 		icon = function(item) return ns.ItemIcon(item.id) end, empty = L.NO_ITEMS,
 		onClick = function(item, mouse, row)
-			if mouse == "RightButton" then return ItemMenu(item, row) end
+			if mouse == "RightButton" then return not item.used and ItemMenu(item, row) end
 			local _, link = C_Item.GetItemInfo(item.id)
 			if link and IsModifiedClick() and HandleModifiedItemClick then HandleModifiedItemClick(link) end
 		end,
 		onEnter = function(item, row)
 			GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 			GameTooltip:SetItemByID(item.id)
-			GameTooltip:AddLine(L.ITEM_HELP, 0.5, 0.75, 0.6)
+			if not item.used then GameTooltip:AddLine(L.ITEM_HELP, 0.5, 0.75, 0.6) end
 			GameTooltip:Show()
 		end,
 	})
@@ -339,6 +340,10 @@ local function FillDetail(e)
 			for _, each in pairs(e.give[item.id]) do worth = math.max(worth or 0, each) end
 		end
 		item.rep = worth and worth * item.count
+	end
+	-- below the loot: what was used up
+	for _, item in ipairs((S.Used(e))) do
+		items[#items + 1] = { id = item.id, count = item.count, value = ns.db.settings.deductCosts and -item.value or item.value, used = true }
 	end
 	detail.items:Set(items, true)
 	local today = S.ValueToday(e)

@@ -7,6 +7,7 @@
 --   coin, loot, vendor, quest          copper: looted money, value of the items, the same items
 --                                      at vendor prices, quest rewards
 --   repair, use                        copper: costs
+--   used                               what was used up: item -> { count, value }
 --   xp, kills, deaths, bosses, grp, label, note
 --   rep, irep, paid, give, wait, rp    reputation, see Reputation.lua
 --   log                                packed: what was looted in every 5 minutes
@@ -95,6 +96,28 @@ function S.Items(e)
 		return a.id < b.id
 	end)
 	return list
+end
+
+-- Everything used up, most expensive first: { id, count, value }, and the copper no item is known
+-- for (entries from before 1.2 only have the sum)
+function S.Used(e)
+	local list, rest = {}, e.use
+	for id, item in pairs(e.used or {}) do
+		list[#list + 1] = { id = id, count = item[1], value = item[2] }
+		rest = rest - item[2]
+	end
+	table.sort(list, function(a, b)
+		if a.value ~= b.value then return a.value > b.value end
+		return a.id < b.id
+	end)
+	return list, max(rest, 0)
+end
+
+function S.AddUsed(e, id, count, value)
+	e.used = e.used or {}
+	local item = e.used[id] or { 0, 0 }
+	e.used[id] = item
+	item[1], item[2] = item[1] + count, item[2] + value
 end
 
 -- Value by kind of item: { herb = copper, ... }. Reading the log takes time, so saved entries
@@ -230,7 +253,7 @@ end
 local function Strip(e)
 	if not e.log then return end
 	e.cats = S.Cats(e)
-	e.log, e.give, e.wait = nil, nil, nil
+	e.log, e.give, e.wait, e.used = nil, nil, nil, nil
 end
 
 function S.StripOld()
@@ -298,6 +321,7 @@ function S.Absorb(a, b)
 		a.give = a.give or {}
 		a.give[item] = worth
 	end
+	for id, item in pairs(b.used or {}) do S.AddUsed(a, id, item[1], item[2]) end
 	if b.krep then a.krep = (a.krep or 0) + b.krep end
 	for _, boss in ipairs(b.bosses or {}) do
 		a.bosses = a.bosses or {}
@@ -358,7 +382,7 @@ function S.Split(id, at)
 		local part = Copy(e)
 		part.id, part.b, part.log = S.NextID(), {}, nil
 		part.active, part.coin, part.loot, part.vendor = 0, 0, 0, 0
-		part.bosses, part.rep, part.paid, part.irep = nil, nil, nil, nil
+		part.bosses, part.rep, part.paid, part.irep, part.used = nil, nil, nil, nil, nil
 		if e.wait then part.wait, part.give, part.rp = nil, nil, nil end
 		part.start = first and e.start or (e.start + at * STEP)
 		return part
@@ -379,10 +403,21 @@ function S.Split(id, at)
 	if not next(parts[1].b) or not next(parts[2].b) then return nil end
 	local whole = parts[1].active + parts[2].active
 	local share = whole > 0 and parts[1].active / whole or 0.5
-	for _, field in ipairs({ "total", "quest", "repair", "use", "xp", "kills", "deaths" }) do
+	for _, field in ipairs({ "total", "quest", "repair", "xp", "kills", "deaths" }) do
 		parts[1][field] = ns.Round((e[field] or 0) * share)
 		parts[2][field] = (e[field] or 0) - parts[1][field]
 	end
+	-- used items stay whole, so their value is only as close to the share as the pieces allow
+	local used, rest = S.Used(e)
+	parts[1].use = ns.Round(rest * share)
+	for _, item in ipairs(used) do
+		local count = ns.Round(item.count * share)
+		local value = ns.Round(item.value * count / item.count)
+		if count > 0 then S.AddUsed(parts[1], item.id, count, value) end
+		if count < item.count then S.AddUsed(parts[2], item.id, item.count - count, item.value - value) end
+		parts[1].use = parts[1].use + value
+	end
+	parts[2].use = e.use - parts[1].use
 	for _, field in ipairs({ "rep", "paid" }) do
 		for faction, amount in pairs(e[field] or {}) do
 			local first = ns.Round(amount * share)
