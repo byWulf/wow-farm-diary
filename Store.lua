@@ -7,7 +7,8 @@
 --   coin, loot, vendor, quest          copper: looted money, value of the items, the same items
 --                                      at vendor prices, quest rewards
 --   repair, use                        copper: costs
---   xp, kills, deaths, rep, bosses, grp, label, note
+--   xp, kills, deaths, bosses, grp, label, note
+--   rep, irep, paid, give, wait, rp    reputation, see Reputation.lua
 --   log                                packed: what was looted in every 5 minutes
 local _, ns = ...
 local S = {}
@@ -135,6 +136,64 @@ function S.Rate(e)
 end
 
 ---------------------------------------------------------------------------
+-- Reputation: what the game reported plus the worth of the turn-in items looted. If the settings
+-- do not want the items, what they brought when handed in counts instead.
+---------------------------------------------------------------------------
+
+local NOTHING = {}
+
+-- { faction = amount }, not to be changed
+function S.Rep(e)
+	local rep, more = e.rep or NOTHING, (ns.db.settings.repItems and e.irep or not ns.db.settings.repItems and e.paid) or NOTHING
+	if not next(rep) and not next(more) then return NOTHING end
+	local sum = {}
+	for _, part in ipairs({ rep, more }) do
+		for key, amount in pairs(part) do
+			local faction = ns.Rep.Name(key)
+			sum[faction] = (sum[faction] or 0) + amount
+		end
+	end
+	return sum
+end
+
+-- Factions of a { faction = amount } table with at least one point, best first: { { faction, amount }, ... }
+function S.RepList(rep)
+	local list = {}
+	for faction, amount in pairs(rep) do
+		if math.abs(amount) >= 1 then list[#list + 1] = { faction, amount } end
+	end
+	table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+	return list
+end
+
+-- The faction that gained most (or the given one): name, amount, number of others. nil below 1.
+function S.TopRep(rep, faction)
+	if faction then
+		if (rep[faction] or 0) >= 1 then return faction, rep[faction], 0 end
+		return nil
+	end
+	if not next(rep) then return nil end
+	local list = S.RepList(rep)
+	if not list[1] or list[1][2] < 1 then return nil end
+	return list[1][1], list[1][2], #list - 1
+end
+
+-- All factions with reputation in these entries, by name
+function S.Factions(list)
+	local seen, names = {}, {}
+	for _, e in ipairs(list) do
+		for faction, amount in pairs(S.Rep(e)) do
+			if amount >= 1 and not seen[faction] then
+				seen[faction] = true
+				names[#names + 1] = faction
+			end
+		end
+	end
+	table.sort(names)
+	return names
+end
+
+---------------------------------------------------------------------------
 -- Names. A label ("upper", "with Anna") turns entries of a place into a group of their own.
 ---------------------------------------------------------------------------
 
@@ -171,7 +230,7 @@ end
 local function Strip(e)
 	if not e.log then return end
 	e.cats = S.Cats(e)
-	e.log = nil
+	e.log, e.give, e.wait = nil, nil, nil
 end
 
 function S.StripOld()
@@ -225,10 +284,21 @@ function S.Absorb(a, b)
 		for id, item in pairs(slice.i) do S.AddItem(target, id, item[1], item[2], item[3]) end
 	end
 	for _, field in ipairs(SUMS) do a[field] = (a[field] or 0) + (b[field] or 0) end
-	for faction, amount in pairs(b.rep or {}) do
-		a.rep = a.rep or {}
-		a.rep[faction] = (a.rep[faction] or 0) + amount
+	if (a.rp or false) ~= (b.rp or false) then
+		-- only one of them knows its turn-in items: look at the whole again
+		for _, e in ipairs({ a, b }) do e.rp, e.irep, e.give, e.wait = nil, nil, nil, nil end
 	end
+	for _, field in ipairs({ "rep", "irep", "paid", "wait" }) do
+		for key, amount in pairs(b[field] or {}) do
+			a[field] = a[field] or {}
+			a[field][key] = (a[field][key] or 0) + amount
+		end
+	end
+	for item, worth in pairs(b.give or {}) do
+		a.give = a.give or {}
+		a.give[item] = worth
+	end
+	if b.krep then a.krep = (a.krep or 0) + b.krep end
 	for _, boss in ipairs(b.bosses or {}) do
 		a.bosses = a.bosses or {}
 		a.bosses[#a.bosses + 1] = { boss[1], boss[2] + b.start - a.start }
@@ -273,6 +343,7 @@ function S.Merge(ids)
 		table.remove(ns.db.entries, index)
 	end
 	Insert(merged)
+	ns.Rep.Rescan()
 	S.Changed()
 	return merged
 end
@@ -287,7 +358,8 @@ function S.Split(id, at)
 		local part = Copy(e)
 		part.id, part.b, part.log = S.NextID(), {}, nil
 		part.active, part.coin, part.loot, part.vendor = 0, 0, 0, 0
-		part.bosses, part.rep = nil, nil
+		part.bosses, part.rep, part.paid, part.irep = nil, nil, nil, nil
+		if e.wait then part.wait, part.give, part.rp = nil, nil, nil end
 		part.start = first and e.start or (e.start + at * STEP)
 		return part
 	end
@@ -296,8 +368,12 @@ function S.Split(id, at)
 		local part = index < at and parts[1] or parts[2]
 		part.b[index < at and index or index - at] = slice
 		part.active, part.coin = part.active + slice.a, part.coin + slice.c
-		for _, item in pairs(slice.i) do
+		for itemID, item in pairs(slice.i) do
 			part.loot, part.vendor = part.loot + item[2], part.vendor + item[3]
+			for faction, each in pairs(part.give and part.give[itemID] or {}) do
+				part.irep = part.irep or {}
+				part.irep[faction] = (part.irep[faction] or 0) + each * item[1]
+			end
 		end
 	end
 	if not next(parts[1].b) or not next(parts[2].b) then return nil end
@@ -307,10 +383,12 @@ function S.Split(id, at)
 		parts[1][field] = ns.Round((e[field] or 0) * share)
 		parts[2][field] = (e[field] or 0) - parts[1][field]
 	end
-	for faction, amount in pairs(e.rep or {}) do
-		local first = ns.Round(amount * share)
-		parts[1].rep, parts[2].rep = parts[1].rep or {}, parts[2].rep or {}
-		parts[1].rep[faction], parts[2].rep[faction] = first, amount - first
+	for _, field in ipairs({ "rep", "paid" }) do
+		for faction, amount in pairs(e[field] or {}) do
+			local first = ns.Round(amount * share)
+			parts[1][field], parts[2][field] = parts[1][field] or {}, parts[2][field] or {}
+			parts[1][field][faction], parts[2][field][faction] = first, amount - first
+		end
 	end
 	for _, boss in ipairs(e.bosses or {}) do
 		local part = boss[2] < at * STEP and parts[1] or parts[2]
@@ -322,6 +400,7 @@ function S.Split(id, at)
 	table.remove(ns.db.entries, position)
 	Insert(parts[1])
 	Insert(parts[2])
+	ns.Rep.Rescan()
 	S.Changed()
 	return parts[1], parts[2]
 end
@@ -335,9 +414,15 @@ function S.RemoveItem(id, itemID)
 		local item = slice.i[itemID]
 		if item then
 			e.loot, e.vendor = e.loot - item[2], e.vendor - item[3]
+			for faction, each in pairs(e.give and e.give[itemID] or {}) do
+				local left = (e.irep[faction] or 0) - each * item[1]
+				e.irep[faction] = left >= 0.01 and left or nil
+			end
 			slice.i[itemID] = nil
 		end
 	end
+	if e.give then e.give[itemID] = nil end
+	if e.wait then e.wait[itemID] = nil end
 	e.log = S.Pack(slices)
 	S.Changed()
 end
@@ -365,6 +450,7 @@ function S.Fits(e, filter)
 	if not text or text == "" then return true end
 	text = text:lower()
 	if (S.Name(e) .. " " .. (e.note or "") .. " " .. e.char):lower():find(text, 1, true) then return true end
+	for faction in pairs(S.Rep(e)) do if faction:lower():find(text, 1, true) then return true end end
 	for id in (e.log or ""):gmatch("|(%d+):") do
 		local name = ns.ItemName(tonumber(id))
 		if name and name:lower():find(text, 1, true) then return true end
@@ -402,14 +488,15 @@ function S.SumCats(list)
 	return cats
 end
 
--- One row per place: key, name, kind, count, net, time, rate, best (rate), last
-function S.Places(list)
+-- One row per place: key, name, kind, count, net, time, rate, best (rate), last. Reputation: reps
+-- (all), faction (the given one or the one that gained most), rep, repRate (per hour)
+function S.Places(list, faction)
 	local byKey, rows = {}, {}
 	for _, e in ipairs(list) do
 		local key = S.GroupKey(e)
 		local row = byKey[key]
 		if not row then
-			row = { key = key, name = S.PlaceName(key), kind = e.kind, count = 0, net = 0, time = 0, best = 0, last = 0, entries = {} }
+			row = { key = key, name = S.PlaceName(key), kind = e.kind, count = 0, net = 0, time = 0, best = 0, last = 0, entries = {}, reps = {} }
 			byKey[key] = row
 			rows[#rows + 1] = row
 		end
@@ -417,8 +504,12 @@ function S.Places(list)
 		row.last = max(row.last, e.start)
 		if S.Time(e) >= S.MIN_RECORD[e.kind] then row.best = max(row.best, S.Rate(e)) end
 		row.entries[#row.entries + 1] = e
+		for name, amount in pairs(S.Rep(e)) do row.reps[name] = (row.reps[name] or 0) + amount end
 	end
 	for _, row in ipairs(rows) do
+		row.faction, row.rep = S.TopRep(row.reps, faction)
+		row.rep = row.rep or 0
+		row.repRate = row.time > 0 and row.rep * 3600 / row.time or 0
 		row.rate = row.time > 0 and row.net * 3600 / row.time or 0
 		if row.best == 0 then row.best = row.rate end
 	end
@@ -459,13 +550,14 @@ function S.Series(e)
 	return series, max(runs[last].stop - runs[first].start, 1)
 end
 
--- Gold per hour by time of day, eight blocks of three hours: { net, time, rate }
-function S.Daytime(list)
+-- Gold (or value(e)) per hour by time of day, eight blocks of three hours: { net, time, rate }
+function S.Daytime(list, value)
+	value = value or S.Net
 	local blocks = {}
 	for index = 1, 8 do blocks[index] = { net = 0, time = 0, rate = 0, count = 0 } end
 	for _, e in ipairs(list) do
 		local block = blocks[floor(date("*t", e.start).hour / 3) + 1]
-		block.net, block.time, block.count = block.net + S.Net(e), block.time + S.Time(e), block.count + 1
+		block.net, block.time, block.count = block.net + value(e), block.time + S.Time(e), block.count + 1
 	end
 	for _, block in ipairs(blocks) do
 		if block.time > 0 then block.rate = block.net * 3600 / block.time end
@@ -491,7 +583,8 @@ end
 
 ---------------------------------------------------------------------------
 -- "Where is it worth it right now?" Your own places by what they brought lately: newer visits
--- weigh more (half after 30 days). opts: daytime, solo, group, char, kind
+-- weigh more (half after 30 days). opts: daytime, solo, group, char, kind, faction. With a faction
+-- it is about its reputation: rate is reputation per hour, each per visit.
 ---------------------------------------------------------------------------
 
 function S.Tips(opts)
@@ -509,19 +602,22 @@ function S.Tips(opts)
 			local key = S.GroupKey(e)
 			local row = byKey[key]
 			if not row then
-				row = { key = key, name = S.PlaceName(key), kind = e.kind, net = 0, weight = 0, time = 0, count = 0, last = 0 }
+				row = { key = key, name = S.PlaceName(key), kind = e.kind, net = 0, weight = 0, time = 0, count = 0, last = 0, sum = 0 }
 				byKey[key] = row
 				rows[#rows + 1] = row
 			end
+			local value = opts.faction and (S.Rep(e)[opts.faction] or 0) or S.Net(e)
+			row.sum = row.sum + value
 			local weight = 0.5 ^ ((now - e.start) / (30 * 86400))
-			row.net, row.weight = row.net + S.Net(e) * weight, row.weight + S.Time(e) * weight
+			row.net, row.weight = row.net + value * weight, row.weight + S.Time(e) * weight
 			row.time, row.count, row.last = row.time + S.Time(e), row.count + 1, max(row.last, e.start)
 		end
 	end
 	local list = {}
 	for _, row in ipairs(rows) do
-		if row.time >= 600 and row.weight > 0 then
+		if row.time >= 600 and row.weight > 0 and (not opts.faction or row.sum >= 1) then
 			row.rate = row.net * 3600 / row.weight
+			row.each = row.sum / row.count
 			-- how far the number can be trusted
 			row.trust = (row.count >= 5 and row.time >= 7200) and 3 or ((row.count >= 2 and row.time >= 2400) and 2 or 1)
 			list[#list + 1] = row
@@ -600,12 +696,17 @@ function S.CSV(list)
 		return '"' .. text:gsub('"', '""') .. '"'
 	end
 	local lines = { table.concat({ "id", "start", "end", "kind", "place", "label", "character", "level", "group", "active_s", "total_s",
-		"coin_g", "loot_g", "loot_vendor_g", "quest_g", "repair_g", "consumables_g", "net_g", "gold_per_hour", "xp", "kills", "deaths", "note" }, sep) }
+		"coin_g", "loot_g", "loot_vendor_g", "quest_g", "repair_g", "consumables_g", "net_g", "gold_per_hour", "xp", "kills", "deaths", "note",
+		"rep_faction", "rep", "rep_per_hour", "rep_all" }, sep) }
 	for _, e in ipairs(list) do
+		local reps, rep = {}, S.Rep(e)
+		local faction, amount = S.TopRep(rep)
+		for index, row in ipairs(S.RepList(rep)) do reps[index] = ("%s %d"):format(row[1], ns.Round(row[2])) end
 		lines[#lines + 1] = table.concat({
 			e.id, date("%Y-%m-%d %H:%M", e.start), date("%Y-%m-%d %H:%M", e.stop), e.kind, Text(S.PlaceName(e.key)), Text(e.label), Text(e.char),
 			e.level or "", e.grp or 1, e.active, e.total, Gold(e.coin), Gold(e.loot), Gold(e.vendor), Gold(e.quest), Gold(e.repair),
 			Gold(e.use), Gold(S.Net(e)), Gold(S.Rate(e)), e.xp, e.kills, e.deaths, Text(e.note),
+			Text(faction), ns.Round(amount or 0), S.Time(e) > 0 and ns.Round((amount or 0) * 3600 / S.Time(e)) or 0, Text(table.concat(reps, ", ")),
 		}, sep)
 	end
 	return table.concat(lines, "\n")

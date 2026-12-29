@@ -11,7 +11,7 @@ local L = {
 	PLACE = "Place", DATE = "Date", CHARACTER = "Character", TIME = "Time", EARNED = "Earned", GOLD_HOUR = "Gold/h", ENTRIES = "Entries",
 	VISITS = "Visits", LAST = "Last", BEST = "Best", COIN = "Money", LOOT = "Loot", QUESTS = "Quests", COSTS = "Costs", REPAIR = "Repairs",
 	CONSUMABLES = "Consumed", KILLS = "Kills", DEATHS = "Deaths", BOSSES = "Bosses", XP = "XP", ITEM = "Item", GROUP = "Group", SOLO = "solo",
-	TIME_ACTIVE = "Active", TIME_TOTAL = "Total", VENDOR_ONLY = "Vendor", VERSUS = "vs. avg", RUNNING = "running", LEFT = "just left", IGNORED = "ignored",
+	TIME_ACTIVE = "Farming", TIME_TOTAL = "Total", VENDOR_ONLY = "Vendor", VERSUS = "vs. avg", RUNNING = "running", LEFT = "just left", IGNORED = "ignored",
 	NO_DATA = "No data", NO_ITEMS = "No items", ALL = "all", OFF = "off", LABEL = "Name", NOTE = "Note", ZONES = "Zones", RUNS = "Instances",
 	ALL_CHARS = "All characters", ALL_KINDS = "All kinds", ALL_PLACES = "All places", ALL_TIME = "All time", TODAY_CAP = "Today", LAST_DAYS = "Last %d days",
 	SEARCH = "Search", RESET = "Reset", UNDO = "Undo", EXPORT = "Export",
@@ -77,13 +77,12 @@ local L = {
 	SET_COSTS = "Subtract costs", SET_COSTS_TIP = "Repairs are shared among the entries since the last repair. Food, potions and ammunition count when used.",
 	SOURCES_FOUND = "Price addons found: %s", SOURCES_NONE = "No price addon found: everything counts at vendor prices. TradeSkillMaster and Auctionator are supported.",
 	SET_VALUE_HINT = "The value is fixed when you loot. Changes here affect the running entry and new ones. Selling later does not count again.",
-	SET_TRACK = "Tracking", SET_TIME = "Gold/h by", SET_TIME_TIP = "Active leaves out idle time. In zones it runs from the first to the last fight or loot.",
-	SET_IDLE = "Idle after", SET_IDLE_TIP = "Without fighting, looting, casting or moving the clock stops after this time.",
+	SET_TRACK = "Tracking", SET_TIME = "Gold/h by", SET_TIME_TIP = "Farming runs from the first to the last loot, waiting in between included. Total also has the time before and after.",
 	SET_ZONE_GRACE = "Zone: continue within", SET_ZONE_GRACE_TIP = "Come back within this time and the entry goes on instead of a new one.",
 	SET_RUN_GRACE = "Instance: continue within", SET_RUN_GRACE_TIP = "Leaves time for the way back to your body or a trip to a vendor. A reset instance is always a new entry.",
 	SET_MIN_TIME = "Shortest entry", SET_MIN_VALUE = "Smallest entry", SET_MIN_TIP = "Anything below is not saved. Places without loot never are.",
 	SET_KEEP = "Entries with item list", SET_KEEP_TIP = "Older entries keep all totals, but not the single items. This cannot be undone.",
-	SET_TRAVEL = "Count travel in zones", SET_TRAVEL_TIP = "Active time then runs from arriving to leaving, not only from the first to the last fight or loot.",
+	SET_TRAVEL = "Count time before and after", SET_TRAVEL_TIP = "Farming time then runs from arriving to leaving, not only from the first to the last loot.",
 	SET_SHOW = "Display", SET_BAR = "Small window", SET_MINIMAP = "Minimap button", SET_SCALE = "Size of the small window", SET_CHAT = "Chat message for new entries",
 	SET_RECORDS = "Announce records", SET_LIMIT = "Warn about the dungeon limit", SET_LIMIT_TIP = "The game lets you enter only five new dungeons per hour.", SET_SOUND = "Sounds",
 	SET_DROP = "Announce drops from", SET_DROP_TIP = "Shows a message for loot worth at least this much.",
@@ -91,5 +90,13 @@ local L = {
 	OWN_PRICES_EMPTY = "None. Right-click loot in the history to set a price or ignore an item.", OWN_PRICES_HELP = "Click: change. Right-click: remove.",
 	IGNORED_PLACES = "Places not tracked", IGNORED_PLACES_EMPTY = "None. Cities are never tracked.", IGNORED_PLACES_HELP = "Click: track again",
 	DELETE_ALL = "Delete all entries", DELETE_ALL_ASK = "Really delete the whole diary?", DELETE_ALL_WORD = "delete", DELETE_ALL_HINT = "Type \"%s\" to confirm. This cannot be undone.",
+
+	-- reputation
+	REP = "Reputation", REP_MORE = "+%d", REP_DIRECT = "Kills and quests",
+	REP_ITEMS = "Turn-in items", REP_PAID = "Handed in here", REP_EACH = "Per visit",
+	REP_LEFT = "To Exalted", REP_LEFT_TIP = "Visits still needed until Exalted, at your average here.", REP_TO_GO = "%s to %s",
+	ALL_FACTIONS = "Highest reputation", BY_GOLD = "By gold", TREND_REP = "Reputation/h of the latest visits",
+	BY_DAYTIME_REP = "Reputation/h by time of day", SET_REP = "Count turn-in items when looted", SET_REP_TIP = "Items for repeatable turn-ins count as reputation where you loot them, not where you hand them in. Needs Questie.",
+	REP_READY = "Questie found: %d turn-in items known.", REP_LOADING = "Reading Questie's database ...", REP_NONE = "Without Questie only reputation from kills and quests counts.",
 }
 ns.L = L

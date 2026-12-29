@@ -9,7 +9,7 @@ local S, T = ns.Store, {}
 ns.Tracker = T
 
 local floor, max = math.floor, math.max
-local FIRST = 30         -- seconds counted for the very first fight or loot in a zone
+local FIRST = 30         -- seconds counted for the very first loot
 local OFFLINE_GAP = 1800 -- logged out longer than this: the visit is over
 
 T.cur = nil     -- visit at the current place
@@ -60,14 +60,12 @@ function T.Resolve()
 end
 
 ---------------------------------------------------------------------------
--- Time. Active time only grows up to the last sign of life, so an idle stretch longer than the
--- limit never counts, not even its beginning. In zones it runs from the first fight or loot to
--- the last one: the way there and back is no farming. Runs count from door to door.
+-- Time. It runs from the first loot to the last one, without any pause in between: waiting for a
+-- respawn is part of farming. Only the time before and after is cut off (unless the settings want
+-- it), as are pauses by hand and time spent elsewhere.
 ---------------------------------------------------------------------------
 
-local function IdleLimit() return ns.db.settings.idle * 60 end
-
-local function Counts(v) return v.kind == "run" or v.began or ns.db.settings.travel end
+local function Counts(v) return v.began or ns.db.settings.travel end
 
 local function AddActive(v, now, seconds)
 	if seconds <= 0 then return end
@@ -75,31 +73,60 @@ local function AddActive(v, now, seconds)
 	slice.a, v.active = slice.a + seconds, v.active + seconds
 end
 
--- A sign of life. `farm`: a fight, loot or experience, not just moving.
-function T.Touch(farm)
+-- Counts the time since the last call
+function T.Touch()
 	local v = T.cur
 	if not v or T.paused then return end
 	local now = time()
-	local gap = now - v.last
-	if Counts(v) and gap <= IdleLimit() then AddActive(v, now, gap) end
+	if Counts(v) then AddActive(v, now, now - v.last) end
 	v.last = now
-	if farm then
-		-- (the first herb or fight took a moment too)
-		if not v.began and v.active == 0 then AddActive(v, now, math.min(now - v.start, FIRST)) end
-		v.began = true
-		v.farmed = v.active
-	end
 end
 
-function T.IsIdle()
+-- Something was earned: loot, money or reputation
+function T.Earned()
 	local v = T.cur
-	return v and not T.paused and time() - v.last > IdleLimit() or false
+	if not v then return end
+	T.Touch()
+	-- (the first herb or fight took a moment too)
+	if not v.began and v.active == 0 then AddActive(v, time(), math.min(time() - v.start, FIRST)) end
+	v.began, v.farmed = true, v.active
+end
+
+-- Nothing earned here yet, the clock starts with the first loot
+function T.IsWaiting()
+	local v = T.cur
+	return v and not T.paused and not Counts(v) or false
 end
 
 function T.LiveActive(v)
 	if v ~= T.cur or T.paused or not Counts(v) then return v.active end
-	local gap = time() - v.last
-	return v.active + (gap <= IdleLimit() and max(gap, 0) or 0)
+	return v.active + max(time() - v.last, 0)
+end
+
+-- Cuts off the time after the last loot, from the end of the log backwards. `cut` keeps it by
+-- slice: if you come back and loot again, it was time in between.
+local function Uncrop(v)
+	for index, seconds in pairs(v.cut or {}) do
+		local slice = S.Slice(v.b, index)
+		slice.a, v.active = slice.a + seconds, v.active + seconds
+	end
+	v.cut = nil
+end
+
+local function Crop(v)
+	Uncrop(v)
+	if ns.db.settings.travel then return end
+	local tail = v.active - (v.farmed or 0)
+	if tail <= 0 then return end
+	v.active, v.cut = v.farmed or 0, {}
+	local order = {}
+	for index in pairs(v.b) do order[#order + 1] = index end
+	table.sort(order, function(a, b) return a > b end)
+	for _, index in ipairs(order) do
+		local cut = math.min(v.b[index].a, tail)
+		v.b[index].a, v.cut[index], tail = v.b[index].a - cut, cut, tail - cut
+		if tail <= 0 then break end
+	end
 end
 
 -- Time at the place, with or without doing something
@@ -122,34 +149,22 @@ local function New(place)
 	}
 end
 
-local function HasLoot(v) return v.coin > 0 or v.loot > 0 or v.vendor > 0 end
-
--- Zones: cut off the time after the last fight or loot, from the end of the log backwards
-local function CutTail(v)
-	if v.kind ~= "zone" or ns.db.settings.travel then return end
-	local tail = v.active - (v.farmed or 0)
-	if tail <= 0 then return end
-	v.active = v.farmed or 0
-	local order = {}
-	for index in pairs(v.b) do order[#order + 1] = index end
-	table.sort(order, function(a, b) return a > b end)
-	for _, index in ipairs(order) do
-		local cut = math.min(v.b[index].a, tail)
-		v.b[index].a, tail = v.b[index].a - cut, tail - cut
-		if tail <= 0 then break end
-	end
-end
+local function HasLoot(v) return v.coin > 0 or v.loot > 0 or v.vendor > 0 or ns.Rep.Farmed(v) end
 
 -- Joins a run with its continuation, if it has one
 local function Whole(v)
 	local first = v.prev
 	if not first then return v end
 	ns.Capture.Settle(v)
+	ns.Rep.Settle(first)
+	ns.Rep.Settle(v)
 	v.prev = nil
+	Uncrop(first)
 	-- The way back to the body or a trip to the merchant is part of the run
 	first.total = first.total + first.away
-	AddActive(first, v.start, first.away)
+	if Counts(first) then AddActive(first, v.start, first.away) end
 	first.away = 0
+	if v.farmed then first.began, first.farmed = true, first.active + v.farmed end
 	S.Absorb(first, v)
 	first.uid, first.seen, first.last = v.uid or first.uid, v.seen, v.last
 	return first
@@ -159,25 +174,30 @@ end
 local function Close(v)
 	v = Whole(v)
 	ns.Capture.Settle(v)
-	CutTail(v)
+	ns.Rep.Settle(v)
+	Crop(v)
 	local settings = ns.db.settings
-	if not HasLoot(v) or v.active < settings.minTime or S.Income(v) < settings.minValue * 10000 then return nil end
+	if not HasLoot(v) or v.active < settings.minTime then return nil end
+	if S.Income(v) < settings.minValue * 10000 and not ns.Rep.Farmed(v) then return nil end
+	local function Filled(t) return t and next(t) and t or nil end
 	local e = {
 		id = v.id, kind = v.kind, key = v.key, char = v.char, level = v.level, start = v.start, stop = v.stop,
 		total = max(v.total, v.active), active = v.active, coin = v.coin, loot = v.loot, vendor = v.vendor,
 		quest = v.quest, repair = v.repair, use = v.use, xp = v.xp, kills = v.kills, deaths = v.deaths,
-		rep = next(v.rep) and v.rep or nil, bosses = #v.bosses > 0 and v.bosses or nil,
+		rep = Filled(v.rep), irep = Filled(v.irep), paid = Filled(v.paid), give = Filled(v.give), wait = v.wait, rp = v.rp, bosses = #v.bosses > 0 and v.bosses or nil,
 		grp = v.grp, label = v.label, note = v.note, log = S.Pack(v.b),
 	}
 	-- (the comparison needs the average without this entry)
 	local average, best, count = S.Average(S.GroupKey(e))
 	S.Add(e)
+	if e.wait or not e.rp then ns.Rep.Rescan() end
 	ns.Alerts.Saved(e, average, best, count, v.told == v.coin + v.loot)
 	return e
 end
 
 local function Park(v)
 	v = Whole(v)
+	Crop(v)
 	v.away, v.left = 0, time()
 	T.parked[#T.parked + 1] = v
 	-- The result of a run is wanted at the exit, not when its grace period is over
@@ -236,16 +256,17 @@ function T.Update()
 	T.paused = false
 	if place then
 		local back = TakeParked(place.key)
+		if back and not (back.kind == "run" and back.uid) then Uncrop(back) end
 		if back and back.kind == "run" then
 			if back.uid then
 				-- Same instance or a fresh one? Only a creature can tell (T.SeenCopy). Until then the
 				-- continuation is kept apart.
 				local first = back
 				back = New(place)
-				back.prev, back.began, back.label = first, true, first.label
+				back.prev, back.began, back.label = first, first.began, first.label
 			else
 				back.total = back.total + back.away
-				AddActive(back, now, back.away)
+				if Counts(back) then AddActive(back, now, back.away) end
 			end
 		end
 		if back and back.held then T.paused = true end
@@ -254,10 +275,7 @@ function T.Update()
 		T.cur.held = nil
 		T.cur.seen, T.cur.last = now, now
 		if not back then
-			if place.kind == "run" then
-				T.cur.began = true
-				if place.limited then S.AddLock(T.cur.id) end
-			end
+			if place.kind == "run" and place.limited then S.AddLock(T.cur.id) end
 			ns.Alerts.Arrived(T.cur)
 		end
 	end
@@ -297,8 +315,18 @@ function T.View()
 		viewCache[field] = v[field] + v.prev[field]
 	end
 	viewCache.total = viewCache.total + v.prev.away
-	viewCache.active = viewCache.active + v.prev.away + T.LiveActive(v) - v.active
+	viewCache.active = viewCache.active + T.LiveActive(v) - v.active + (Counts(v.prev) and v.prev.away or 0)
+	for _, seconds in pairs(v.prev.cut or {}) do viewCache.active = viewCache.active + seconds end
 	viewCache.start = v.prev.start
+	for _, field in ipairs({ "rep", "irep", "paid" }) do
+		local sum = {}
+		for _, part in ipairs({ v.prev, v }) do
+			for faction, amount in pairs(part[field] or {}) do sum[faction] = (sum[faction] or 0) + amount end
+		end
+		viewCache[field] = sum
+	end
+	viewCache.krep = (v.krep or 0) + (v.prev.krep or 0)
+	viewCache.wait = v.wait or v.prev.wait
 	return viewCache
 end
 
@@ -423,14 +451,7 @@ function T.Tick()
 	local v = T.cur
 	if v and not T.paused then
 		AddTotal(v, now)
-		local afk = UnitIsAFK("player")
-		if ns.Plain(afk) ~= true then
-			if ns.Plain(UnitAffectingCombat("player")) then
-				T.Touch(true)
-			elseif (ns.Plain(GetUnitSpeed("player")) or 0) > 0 then
-				T.Touch()
-			end
-		end
+		T.Touch()
 		local group = IsInGroup() and GetNumGroupMembers() or 1
 		if group > v.grp then v.grp = group end
 	end

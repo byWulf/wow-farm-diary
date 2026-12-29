@@ -3,8 +3,8 @@ local _, ns = ...
 local L, W, UI = ns.L, ns.W, ns.UI
 local S = ns.Store
 
-local tips = { daytime = false, solo = false, group = false }
-local cards, chart, cats, tipList, goal, period, char = {}, nil, {}, nil, {}, nil, nil
+local tips = { daytime = false, solo = false, group = false, faction = false }
+local cards, chart, cats, tipList, repTips, standing, measure, goal, period, char = {}, nil, {}, nil, nil, nil, nil, {}, nil, nil
 
 local function Section(page, text, x, y)
 	local title = W.Text(page, "GameFontNormal")
@@ -63,6 +63,10 @@ UI.AddTab("TAB_OVERVIEW", function(page)
 	end
 
 	Section(page, L.TIPS, 0, -304)
+	-- by gold or by the reputation with a faction
+	measure = W.Dropdown(page, 180, function() return UI.FactionOptions(L.BY_GOLD) end, function() return tips.faction end,
+		function(value) tips.faction = value UI.Refresh() end)
+	measure:SetPoint("TOPLEFT", 360, -298)
 	local x = 0
 	local function Option(text, key, other)
 		local check = W.Check(page, text, function() return tips[key] end, function(value)
@@ -93,6 +97,28 @@ UI.AddTab("TAB_OVERVIEW", function(page)
 		end,
 	})
 	tipList:SetPoint("TOPLEFT", 0, -342)
+	standing = W.Text(page)
+	standing:SetPoint("TOPLEFT", 2, -343)
+	standing:SetWidth(536)
+	repTips = W.List(page, 540, 170, {
+		{ 190, "LEFT", function(row) return row.rank .. ". " .. row.name end, L.PLACE },
+		{ 78, "RIGHT", function(row) return "|cff9db8ff" .. ns.Group(ns.Round(row.rate)) .. "|r" end, L.REP_HOUR },
+		{ 78, "RIGHT", function(row) return ns.Group(ns.Round(row.each)) end, L.REP_EACH },
+		{ 70, "RIGHT", function(row) return row.left and "~" .. ns.Group(row.left) .. "x" or "" end, L.REP_LEFT },
+		{ 78, "RIGHT", function(row) return ns.Ago(row.last) end, L.LAST },
+		{ 30, "RIGHT", function(row) return TRUST[row.trust] end, "" },
+	}, {
+		head = true, empty = L.TIPS_EMPTY,
+		onClick = function(row) UI.ShowPlace(row.key) end,
+		onEnter = function(row, frame)
+			GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+			GameTooltip:SetText(row.name, 1, 1, 1)
+			GameTooltip:AddLine(L.TIPS_TOOLTIP:format(row.count, ns.Duration(row.time)), 0.8, 0.8, 0.8, true)
+			GameTooltip:AddLine(L.REP_LEFT_TIP, 0.6, 0.6, 0.6, true)
+			GameTooltip:Show()
+		end,
+	})
+	repTips:SetPoint("TOPLEFT", 0, -360)
 
 	Section(page, L.GOAL, 552, -304)
 	local panel = W.Panel(page, 320, 206)
@@ -179,9 +205,23 @@ end, function()
 		end
 	end
 
-	local best = S.Tips({ daytime = tips.daytime, solo = tips.solo, group = tips.group, char = UI.filter.char })
-	for index, row in ipairs(best) do row.rank = index end
-	tipList:Set(best)
+	measure:Refresh()
+	local best = S.Tips({ daytime = tips.daytime, solo = tips.solo, group = tips.group, char = UI.filter.char, faction = tips.faction or nil })
+	local progress = tips.faction and ns.Rep.Progress(tips.faction)
+	for index, row in ipairs(best) do
+		row.rank = index
+		row.left = progress and progress.left > 0 and row.each >= 1 and math.ceil(progress.left / row.each) or nil
+	end
+	tipList:SetShown(not tips.faction)
+	repTips:SetShown(tips.faction ~= false)
+	standing:SetShown(tips.faction ~= false)
+	;(tips.faction and repTips or tipList):Set(best)
+	if progress then
+		local text = ("%s: %s %s/%s"):format(tips.faction, progress.label, ns.Group(progress.have), ns.Group(progress.size))
+		standing:SetText(text .. (progress.left > 0 and ", " .. L.REP_TO_GO:format(ns.Group(progress.left), FACTION_STANDING_LABEL8 or "") or ""))
+	else
+		standing:SetText(tips.faction or "")
+	end
 
 	local state = S.Goal()
 	goal.clear:SetEnabled(state ~= nil)

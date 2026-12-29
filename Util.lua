@@ -140,6 +140,13 @@ function ns.ParseMoney(text)
 	return total
 end
 
+-- "+470", "+1.25" stays "+1"
+function ns.Gain(amount)
+	amount = ns.Round(amount)
+	return (amount < 0 and "-" or "+") .. Group(abs(amount))
+end
+function ns.RepText(amount) return "|cff9db8ff" .. ns.Gain(amount) .. "|r" end
+
 function ns.Duration(seconds)
 	seconds = floor(seconds or 0)
 	if seconds < 60 then return seconds .. L.SEC end

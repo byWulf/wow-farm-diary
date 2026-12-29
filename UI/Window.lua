@@ -152,6 +152,26 @@ function UI.Rate(e)
 	return ns.MoneyShort(S.Rate(e))
 end
 
+-- Tooltip with all factions of a { faction = amount } table
+function UI.RepTooltip(owner, title, rep, seconds)
+	local list = S.RepList(rep)
+	if #list == 0 then return end
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText(title, 1, 1, 1)
+	for _, row in ipairs(list) do
+		GameTooltip:AddDoubleLine(row[1], ns.Gain(row[2]) .. (seconds >= 60 and "  " .. L.PER_HOUR:format(ns.Round(row[2] * 3600 / seconds)) or ""),
+			0.75, 0.75, 0.78, 0.62, 0.72, 1)
+	end
+	GameTooltip:Show()
+end
+
+-- Choice between gold and the factions that appear in the diary
+function UI.FactionOptions(first)
+	local options = { { false, first } }
+	for _, name in ipairs(S.Factions(UI.Entries(true))) do options[#options + 1] = { name, name } end
+	return options
+end
+
 function UI.Date(t) return date(L.DATE_TIME, t) end
 
 function ns.IgnorePlace(key)

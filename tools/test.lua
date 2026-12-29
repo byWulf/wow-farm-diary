@@ -65,16 +65,29 @@ Is("one entry", #Entries(), 1)
 local e = Entries()[1]
 Is("loot", e.loot, 3 * 8550 + 4 * 1425)
 Is("place", ns.Store.Name(e), "Un'Goro Crater")
-Is("active", math.abs(e.active - (30 + 60 + 120 + 30)) <= 3, true)
+Is("active", math.abs(e.active - (30 + 120 + 30)) <= 3, true)
 Is("total about whole stay", e.total > 500 and e.total < 530, true)
 local a = 0 for _, s in pairs(ns.Store.Unpack(e.log)) do a = a + s.a end
 Is("log knows active time", a, e.active)
 
--- idle time does not count
+-- waiting for a respawn counts, the time before the first and after the last loot does not
 Fresh() G.speed = 0
-Fight(60) G.Loot(13464) G.Wait(1000) Fight(60) G.Loot(13464)
+Fight(60) Is("clock waits for loot", ns.Tracker.cur.active, 0) Is("waiting", ns.Tracker.IsWaiting(), true)
+G.Loot(13464) Is("not waiting", ns.Tracker.IsWaiting(), false) G.afk = true G.Wait(1000) G.afk = false Fight(60) G.Loot(13464)
+G.Wait(500) Is("goes on after the last loot", math.abs(ns.Tracker.LiveActive(ns.Tracker.cur) - 1590) <= 3, true)
 ns.Tracker.Finish()
-Is("idle", math.abs(Entries()[1].active - 120) <= 3, true)
+Is("respawn counts", math.abs(Entries()[1].active - 1090) <= 3, true)
+-- leaving cuts the end off, but coming back and looting brings it back
+Fresh() G.Loot(13464) G.Wait(100) G.Loot(13464) G.Wait(400)
+do
+	local cur = ns.Tracker.cur
+	G.Go(1450, "Moonglade") Is("cut at the exit", math.abs(cur.active - 100) <= 3, true)
+	G.Wait(60) G.Go(1449, "Un'Goro Crater") G.Wait(10) G.Loot(13464) G.Go(1450, "Moonglade") G.Wait(200)
+	Is("was in between", math.abs(Entries()[1].active - 510) <= 4, true)
+	local sum = 0 for _, s in pairs(ns.Store.Unpack(Entries()[1].log)) do sum = sum + s.a end Is("log fits", sum, Entries()[1].active)
+end
+-- everything from the arrival to the exit, if wanted
+Fresh() ns.db.settings.travel = true G.Wait(100) G.Loot(13464) G.Wait(300) ns.Tracker.Finish() Is("whole stay", math.abs(Entries()[1].active - 400) <= 3, true)
 
 -- flight: the clock stands, zones below get no entry, a landing in the same zone continues
 Fresh()
@@ -122,7 +135,7 @@ G.Go(1444, "Feralas") G.Wait(1300)
 Is("one run", #Entries(), 1)
 e = Entries()[1]
 Is("run money", e.coin, 12005) Is("run loot", e.loot, 247000) Is("run boss", e.bosses[1][1], "Alzzin") Is("run deaths", e.deaths, 1) Is("run group", e.grp, 5)
-Is("run time", math.abs(e.active - 600) <= 4, true) Is("run total", math.abs(e.total - 600) <= 4, true)
+Is("run time", math.abs(e.active - 280) <= 4, true) Is("run total", math.abs(e.total - 600) <= 4, true)
 Is("one dungeon used", #ns.db.locks, 1)
 
 -- the result is known at the exit, although the run may still go on
@@ -131,7 +144,7 @@ G.Enter(429, "Dire Maul") Creature(429, "5") Fight(200) G.Loot(12363) G.prints =
 Is("told at the exit", #G.prints, 1) Is("listed at once", #ns.UI.Entries(), 1) Is("not saved yet", #Entries(), 0)
 G.Wait(60) G.Enter(429, "Dire Maul") G.Wait(20) G.Go(1444, "Feralas") G.Wait(30) G.Enter(429, "Dire Maul") Fight(20) Creature(429, "5")
 G.Go(1444, "Feralas") G.prints = {} G.Wait(1300)
-Is("one run after three visits", #Entries(), 1) Is("told once", #G.prints, 0) Is("time of three visits", math.abs(Entries()[1].active - 330) <= 5, true)
+Is("one run after three visits", #Entries(), 1) Is("told once", #G.prints, 0) Is("time of three visits", math.abs(Entries()[1].active - 30) <= 5, true)
 
 -- reset and back in: two entries; recognised by the message ...
 Fresh()
@@ -148,7 +161,7 @@ G.Enter(429, "Dire Maul") Creature(429, "1") Fight(200) G.Loot(12363) G.Go(1444,
 G.Event("CHAT_MSG_SYSTEM", G.SECRET)
 G.Enter(429, "Dire Maul") Fight(30) G.Loot(14047, 2) Creature(429, "2")
 Is("new copy closes the old", #Entries(), 1) Is("old loot", Entries()[1].loot, 247000)
-Is("old time without way", math.abs(Entries()[1].active - 200) <= 2, true)
+Is("old time without way", math.abs(Entries()[1].active - 30) <= 2, true)
 Is("new loot", ns.Tracker.cur.loot, 2850) Is("two dungeons used", #ns.db.locks, 2)
 
 -- hidden chat lines: the loot window and the money change step in
@@ -264,7 +277,8 @@ Is("play sign", bar.buttons.pause.signs.play[1].shown and not bar.buttons.pause.
 Press("pause") Is("resumed", bar.state, "running")
 Press("diary") Is("diary opens", ns.UI.IsOpen(), true) Press("diary") Is("diary closes", ns.UI.IsOpen(), false)
 G.menu = nil Press("menu") Is("menu", G.menu ~= nil, true)
-G.Wait(200) Is("idle", bar.state, "idle")
+G.Wait(400) Is("still running", bar.state, "running")
+G.Go(1450, "Moonglade") G.Wait(3) Is("waits for the first loot", bar.state, "waiting") G.Loot(13464) G.Wait(1) Is("then runs", bar.state, "running")
 ns.db.settings.compact = true ns.Bar.Update() Is("one line", bar.h < 30, true) Press("menu") ns.db.settings.compact = false
 Is("minimap button", G.icon, true)
 G.broker.OnClick(nil, "LeftButton") Is("left hides", bar.shown, false) G.broker.OnClick(nil, "LeftButton") Is("left shows", bar.shown, true)
@@ -277,6 +291,76 @@ G.Go(1453, "Stormwind") Is("city state", bar.state, "off") Is("no pause in a cit
 ns.db.settings.autoHide = true ns.Bar.Update() Is("hides itself", bar.shown, false)
 G.broker.OnClick(nil, "LeftButton") G.Wait(3) Is("shown by hand", bar.shown, true)
 
+-- reputation
+local AD, TH = "Argent Dawn", "Timbermaw Hold"
+local function Near(what, got, want) Is(what, got and math.floor(got * 1000 + 0.5) / 1000, want) end
+local function Gain(faction, amount) G.Event("CHAT_MSG_COMBAT_FACTION_CHANGE", ("Reputation with %s increased by %d."):format(faction, amount)) end
+local function Rep(e, faction) return ns.Store.Rep(e)[faction] end
+local function Base() G.factions[529][2], G.factions[576][2], G.factions[92][2], G.factions[93][2] = 5000, 100, 500, 100 G.diplomat, G.silent, G.questie, G.loaded = 0, nil, true, {} Fresh() G.Wait(8) end
+Base()
+Is("Questie read", ns.Rep.state, "ready") Is("turn-in items", ns.Rep.Known(), 7)
+G.Enter(329, "Stratholme") Fight(60)
+G.Loot(12840, 4) G.Loot(12843, 1) G.Loot(14047, 8) G.Loot(12363, 10) G.Loot(12938, 2) G.Wait(5)
+local cur = ns.Tracker.cur
+-- (a turn-in also brings a token worth 25)
+Near("stones with tokens", Rep(cur, AD), 4 * 50 / 20 + 50) Is("no ore", cur.irep["Thorium Brotherhood"], nil) Is("nothing for a part of a libram", cur.irep["#809"], nil)
+Gain(AD, 5) Near("kills add up", Rep(cur, AD), 65) G.Wait(3)
+G.Loot(13357, 3) G.Wait(3) Near("materials get no share", Rep(cur, AD), 65 + 3 * 25 / 6)
+G.Loot(235256, 1) G.Wait(3) Near("added by hand", Rep(cur, TH), 20)
+G.Loot(254432, 1) G.Wait(3) Near("the faction that likes you more", Rep(cur, "Gelkis Clan Centaur"), 150) Is("only one of them", Rep(cur, "Magram Clan Centaur"), nil)
+Is("gold untouched", cur.loot, ns.Store.Income(cur) - cur.coin)
+G.Loot(273050, 1) G.Wait(2) Near("tradeable: reputation", Rep(cur, TH), 40) Is("tradeable: gold", ns.Store.Items(cur)[1].value > 0, true)
+local text = ns.Store.TopRep(ns.Store.Rep(cur)) Is("best faction", text, "Gelkis Clan Centaur")
+ns.db.settings.expanded = true ns.Bar.Update() ns.db.settings.expanded = false
+-- handing in counts nowhere twice, whichever message comes first
+G.Go(1423, "Eastern Plaguelands") Fight(20) G.Loot(13464, 1) G.Wait(3) cur = ns.Tracker.cur
+Gain(AD, 25) G.Event("QUEST_TURNED_IN", 5402, 0, 0) Is("reputation first", Rep(cur, AD), nil) Is("handed in", cur.paid[AD], 25) G.Wait(3)
+G.Event("QUEST_TURNED_IN", 5404, 0, 0) Gain(AD, 25) Is("quest first", Rep(cur, AD), nil) Is("handed in twice", cur.paid[AD], 50) G.Wait(3)
+G.Event("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 17047) Gain(AD, 25) Is("token used", cur.paid[AD], 75) G.Wait(3)
+Gain(AD, 7) Is("a kill afterwards counts", Rep(cur, AD), 7) G.Wait(3)
+G.Event("QUEST_TURNED_IN", 777, 0, 0) Gain(AD, 100) Is("a normal quest counts", Rep(cur, AD), 107) Is("but not as farming", cur.krep, 7)
+ns.db.settings.repItems = false Is("switched off: what was handed in", Rep(cur, AD), 182) ns.db.settings.repItems = true
+-- an entry without money, but not for a quest alone
+Base() ns.db.settings.minValue = 1
+G.Enter(329, "Stratholme") Fight(60) Gain(AD, 5) G.Wait(3) G.Enter(289, "Scholomance") Fight(60) G.Loot(12840, 20) G.Wait(3) G.Go(1450, "Moonglade") G.Wait(1300)
+Is("entries for reputation", #Entries(), 2) Near("kills saved", Rep(Entries()[1], AD), 5) Near("items saved", Rep(Entries()[2], AD), 50) ns.db.settings.minValue = 0
+Fight(60) G.Event("QUEST_TURNED_IN", 777, 0, 0) Gain(AD, 100) G.Wait(3) G.Go(1449, "Un'Goro Crater") G.Wait(400) Is("no entry for a quest", #Entries(), 2)
+ns.UI.filter.period = 0
+for _, tab in ipairs(ns.UI.order) do ns.UI.Open(tab) end
+Is("CSV", ns.Store.CSV(Entries()):find('"Argent Dawn 50"', 1, true) ~= nil or ns.Store.CSV(Entries()):find("Argent Dawn 50", 1, true) ~= nil, true)
+Is("places", ns.Store.Places(Entries(), AD)[1].rep > 0, true) Is("factions", ns.Store.Factions(Entries())[1], AD)
+local progress = ns.Rep.Progress(AD) Is("standing", progress.label, "Friendly") Is("left", progress.left, 37000)
+G.Go(1449, "Un'Goro Crater") Fight(60) G.Loot(13920, 1) G.Loot(12844, 1) G.Wait(5) Is("worth nothing here", ns.Tracker.cur.wait, nil) Is("no reputation", next(ns.Store.Rep(ns.Tracker.cur)), nil)
+G.Go(1450, "Moonglade") G.Wait(400) Is("so no entry", #Entries(), 2)
+-- removing, splitting, merging
+local e = Entries()[2]
+ns.Store.RemoveItem(e.id, 12840) Is("item removed", Rep(e, AD), nil)
+Base() G.Enter(329, "Stratholme") Fight(290) G.Loot(12843, 1) Fight(400) G.Loot(12843, 2) Gain(AD, 10) Fight(100) G.Wait(3) ns.Tracker.Finish()
+Near("before splitting", Rep(Entries()[1], AD), 160)
+local a, b = ns.Store.Split(Entries()[1].id, 1) Near("split items", a.irep[AD] * 10 + b.irep[AD], 600) Near("split sum", Rep(a, AD) + Rep(b, AD), 160)
+ns.Store.RemoveItem(a.id, 12843) Near("parts are independent", b.irep[AD], 100) Is("other part empty", a.irep[AD], nil)
+local whole = ns.Store.Merge({ a.id, b.id }) Near("merged", Rep(whole, AD), 110)
+-- the talent, the end of the way
+Base() G.diplomat = 5 G.Enter(329, "Stratholme") G.Loot(12843, 1) G.Wait(3) Near("with talent", Rep(ns.Tracker.cur, AD), 55)
+Gain(AD, 5) Near("kills are complete already", Rep(ns.Tracker.cur, AD), 60)
+Base() G.factions[529][2] = 42998 G.Enter(329, "Stratholme") G.Loot(12843, 1) G.Wait(3) Near("exalted, not full", Rep(ns.Tracker.cur, AD), 50)
+G.factions[529][2] = 42999 G.Loot(12843, 1) G.Wait(3) Near("full", Rep(ns.Tracker.cur, AD), 50)
+Base() G.factions[529][2] = 100 G.Enter(329, "Stratholme") G.Loot(12843, 1) G.Wait(3) Near("turn-in only for beginners", Rep(ns.Tracker.cur, AD), 500)
+-- quantity not known: waits, nothing breaks; the next session knows it
+Base() G.silent = true G.Enter(329, "Stratholme") Fight(60) G.Loot(12843, 1) G.Wait(60) Is("waits", Rep(ns.Tracker.cur, AD), nil) Is("waiting", ns.Tracker.cur.wait[12843], 1)
+G.silent = nil Reload() G.Loot(12843, 1) G.Wait(10) Near("after a reload", Rep(ns.Tracker.cur, AD), 100)
+-- without Questie, and old entries once it is there
+G.questie = false Fresh() G.Wait(8) Is("no Questie", ns.Rep.state, "none")
+G.Enter(329, "Stratholme") Fight(60) G.Loot(12843, 2) Gain(AD, 5) G.Wait(3) Is("kills only", Rep(ns.Tracker.cur, AD), 5)
+G.Event("QUEST_TURNED_IN", 5404, 0, 0) Gain(AD, 25) Is("turn-ins count as before", Rep(ns.Tracker.cur, AD), 30) G.Wait(3)
+G.Go(1450, "Moonglade") G.Wait(1300) Is("saved", #Entries(), 1)
+for _, tab in ipairs(ns.UI.order) do ns.UI.Open(tab) end
+G.questie = true Reload() G.Wait(12) Near("added later", Rep(Entries()[1], AD), 130)
+local first, second = ns.Store.Rep(Entries()[1])[AD], nil
+Is("talks about it", ns.db.version, 2)
+FarmDiaryDB.version, FarmDiaryDB.settings.lines.rep = 1, false Reload() Is("line switched on once", ns.db.settings.lines.rep, true)
+ns.db.settings.lines.rep = false Reload() Is("and stays off", ns.db.settings.lines.rep, false)
+
 -- thousands of entries stay quick
 Fresh()
 math.randomseed(1)
@@ -284,7 +368,7 @@ for i = 1, 5000 do
 	local v = { b = {} }
 	for s = 0, 8 do local slice = ns.Store.Slice(v.b, s) slice.a = 300 slice.c = math.random(5000)
 		for _, id in ipairs({ 13466, 13464, 12363, 14047 }) do ns.Store.AddItem(slice, id, math.random(9), math.random(90000), 500) end end
-	ns.db.entries[i] = { id = i, kind = "zone", key = "z" .. (i % 40), char = "Tester Example", start = G.now - (5000 - i) * 4000, stop = G.now - (5000 - i) * 4000 + 2700,
+	ns.db.entries[i] = { id = i, kind = "zone", key = "z" .. (i % 40), char = "Tester Example", start = G.now - (5000 - i) * 4000, stop = G.now - (5000 - i) * 4000 + 2700, rp = true, rep = { ["Argent Dawn"] = i % 90 }, irep = { ["Timbermaw Hold"] = 2.5 * (i % 7) },
 		total = 2700, active = 2700, coin = 20000, loot = 900000, vendor = 5000, quest = 0, repair = 0, use = 0, xp = 0, kills = 5, deaths = 0, grp = 1, log = ns.Store.Pack(v.b) }
 	ns.db.places["z" .. (i % 40)] = { name = "Zone " .. (i % 40), kind = "zone" }
 end

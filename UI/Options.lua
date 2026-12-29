@@ -3,7 +3,7 @@ local _, ns = ...
 local L, W, UI = ns.L, ns.W, ns.UI
 local S, P = ns.Store, ns.Prices
 
-local controls, ownList, placeList, status, tsm = {}, nil, nil, nil, nil
+local controls, ownList, placeList, status, questie, tsm = {}, nil, nil, nil, nil, nil
 
 -- How entries are valued changed: calculate everything again
 local function Recount()
@@ -106,7 +106,6 @@ UI.AddTab("TAB_SETTINGS", function(page)
 	Head(L.SET_TRACK)
 	Choice(L.SET_TIME, function() return { { "active", L.TIME_ACTIVE }, { "total", L.TIME_TOTAL } } end,
 		function() return settings.timeBase end, function(value) settings.timeBase = value Recount() end, L.SET_TIME_TIP)
-	Steps(L.SET_IDLE, "idle", { 1, 2, 3, 5, 10, 15 }, Minutes, L.SET_IDLE_TIP)
 	Steps(L.SET_ZONE_GRACE, "zoneGrace", { 0, 1, 2, 3, 5, 10, 15, 30 }, Minutes, L.SET_ZONE_GRACE_TIP)
 	Steps(L.SET_RUN_GRACE, "runGrace", { 5, 10, 15, 20, 30, 45, 60 }, Minutes, L.SET_RUN_GRACE_TIP)
 	Steps(L.SET_MIN_TIME, "minTime", { 0, 60, 120, 180, 300, 600 }, function(value) return value == 0 and L.OFF or Minutes(value / 60) end, L.SET_MIN_TIP)
@@ -114,6 +113,14 @@ UI.AddTab("TAB_SETTINGS", function(page)
 	Steps(L.SET_MIN_VALUE, "minValue", { 0, 0.1, 0.5, 1, 2, 5, 10 }, Gold, L.SET_MIN_TIP)
 	Steps(L.SET_KEEP, "keepItems", { 500, 1000, 2000, 5000, 0 }, function(value) return value == 0 and L.ALL or ns.Group(value) end, L.SET_KEEP_TIP, S.StripOld)
 	Check(L.SET_TRAVEL, "travel", nil, L.SET_TRAVEL_TIP)
+
+	Head(L.REP)
+	Check(L.SET_REP, "repItems", Recount, L.SET_REP_TIP)
+	questie = W.Text(page, "GameFontDisableSmall")
+	questie:SetPoint("TOPLEFT", x, y - 2)
+	questie:SetWidth(columnWidth)
+	questie:SetWordWrap(true)
+	y = y - 30
 
 	Head(L.SET_SHOW)
 	Check(L.SET_BAR, "bar", function() ns.Bar.Update() end)
@@ -205,6 +212,8 @@ end, function()
 	if P.HasTSM() then found[#found + 1] = "TradeSkillMaster" end
 	if P.HasAuctionator() then found[#found + 1] = "Auctionator" end
 	status:SetText(#found > 0 and L.SOURCES_FOUND:format(table.concat(found, ", ")) or L.SOURCES_NONE)
+	local state = ns.Rep.state
+	questie:SetText(state == "ready" and L.REP_READY:format(ns.Rep.Known()) or (state == "loading" and L.REP_LOADING or L.REP_NONE))
 	local rows = {}
 	for id, price in pairs(ns.db.prices) do rows[#rows + 1] = { id = id, price = price } end
 	for id in pairs(ns.db.ignoredItems) do rows[#rows + 1] = { id = id } end

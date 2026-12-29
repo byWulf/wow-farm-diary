@@ -62,11 +62,18 @@ local function Sound(name, fallback) return SOUNDKIT and SOUNDKIT[name] or fallb
 
 A.ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 
+-- ", +470 Argent Dawn (+2)"
+local function RepPart(e)
+	local faction, amount, others = S.TopRep(S.Rep(e))
+	if not faction then return "" end
+	return ", " .. ns.Gain(amount) .. " " .. faction .. (others > 0 and " (" .. L.REP_MORE:format(others) .. ")" or "")
+end
+
 local function Tell(e, average, count)
 	if not ns.db.settings.chat then return end
 	local rate = S.Rate(e)
 	local delta = count >= 2 and ns.Delta(rate, average) or ""
-	ns.Print(L.SAVED:format(S.Name(e), ns.Money(S.Net(e)), ns.Duration(S.Time(e)), ns.MoneyShort(rate)) .. (delta ~= "" and " (" .. delta .. ")" or ""))
+	ns.Print(L.SAVED:format(S.Name(e), ns.Money(S.Net(e)), ns.Duration(S.Time(e)), ns.MoneyShort(rate)) .. (delta ~= "" and " (" .. delta .. ")" or "") .. RepPart(e))
 end
 
 -- You walked out of an instance
@@ -124,6 +131,7 @@ A.CHANNELS = { { "/p ", "PARTY" }, { "/ra ", "RAID" }, { "/g ", "GUILD" }, { "/s
 function A.Summary(e)
 	local text = L.SHARE:format(S.Name(e), ns.Duration(S.Time(e)), ns.MoneyPlain(S.Net(e)), ns.MoneyPlain(S.Rate(e)))
 	if e.kills > 0 then text = text .. ", " .. L.SHARE_KILLS:format(e.kills) end
+	text = text .. RepPart(e)
 	local best = S.Items(e)[1]
 	if best and best.value > 0 then
 		local _, link = C_Item.GetItemInfo(best.id)

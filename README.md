@@ -8,7 +8,7 @@ Keeps a diary of your farming in WoW Forever, all by itself. Every visit to a zo
 
 - A new entry for every zone you farm in and for every dungeon run.
 - The way back to your body, a trip to a vendor, a `/reload` or a disconnect does not tear a run apart. A reset instance is a new run.
-- Honest time: idle time and AFK do not count, and in zones the clock runs from the first to the last fight or loot.
+- Honest time: the clock runs from the first to the last loot, in zones and dungeons alike. Waiting for a respawn in between counts, the way there and back does not.
 - Money, loot, quest gold, repairs, used food and potions, kills, deaths, bosses, experience and reputation.
 
 **Values your loot**
@@ -17,6 +17,13 @@ Keeps a diary of your farming in WoW Forever, all by itself. Every visit to a zo
 - Bound items count at the vendor price, and so do grey items and green gear unless you change it. The auction house cut can be subtracted.
 - Your own price for any item, or do not count it at all.
 - The value is fixed when you loot. Selling later does not count a second time.
+
+**Counts reputation where you earn it**
+
+- Reputation from kills and quests, and with [Questie](https://www.curseforge.com/wow/addons/questie) installed also the items for repeatable turn-ins: Scourgestones count for the dungeon run in which you loot them, not for the place where you hand them in. Nothing counts twice.
+- Knows your rank of the legacy talent Diplomat and stops when a faction is full (Exalted 999/1000).
+- Crafting materials such as Runecloth count as gold only.
+- Reputation shows up only where there is any: in the small window, the history, the places and the export. "Where is it worth it?" also ranks places by reputation and tells how many visits are left until Exalted.
 
 **Shows what it was worth**
 
@@ -45,6 +52,7 @@ Left-click shows or hides the small window, right-click opens the menu with the 
 
 ## Good to know
 
+- Questie is optional. Without it only the reputation reported by the game counts. Its database is read a few seconds after the login, old entries are completed then.
 - Entries of a zone are saved three minutes after you left, those of a dungeon after twenty, in case you come back. They are listed right away. Both times can be changed.
 - Cities, battlegrounds, arenas and flights with a flight master are not tracked. Any other place can be excluded with a right-click.
 - Different wings of a dungeon are one place for the game. Name an entry to compare a wing or route on its own.

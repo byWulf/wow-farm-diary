@@ -196,6 +196,76 @@ C_Container = {
 	GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
 	GetContainerItemInfo = function(_, slot) local i = G.bags[slot] return i and { itemID = i[1], stackCount = i[2], hasLoot = false } end,
 }
+-- turn-in items and what a Questie would know about them (G.questie = false: not installed)
+for id, name in pairs({ [12840] = "Minion's Scourgestone", [12843] = "Corruptor's Scourgestone", [273050] = "Blackmaw Pouch", [235256] = "Severed Legashi Horn",
+	[13357] = "Osseous Agitator", [254432] = "Carved Centaur Totem", [12844] = "Argent Dawn Valor Token", [13920] = "Healthy Dragon Scale" }) do G.items[id] = { name, 1, 0, 12, 0, 1, 0 } end
+G.items[12938], G.items[18332] = { "Blood of Heroes", 1, 0, 12, 0, 0, 90000 }, { "Libram of Rapidity", 3, 0, 9, 0, 0, 0 }
+G.items[273050][7], G.items[273050][3] = 20000, 100
+G.quests = { -- id = { reputation, { item = count, in order }, more fields }
+	[5402] = { { { 529, 25 } }, { { 12840, 20 } } }, [5404] = { { { 529, 25 } }, { { 12843, 1 } } },
+	[5218] = { { { 529, 25 } }, { { 13357, 6 }, { 14047, 4 } } }, -- with a crafting material
+	[6642] = { { { 59, 50 } }, { { 12363, 10 } } }, -- nothing but crafting materials
+	[96246] = { { { 576, 200 } }, { { 273050, 10 } } },
+	[86747] = { { { 576, 100 } }, {} }, -- the item is missing, added by hand
+	[92811] = { { { 93, 750 }, { 92, -3750 } }, { { 254432, 5 } } }, [92812] = { { { 92, 750 }, { 93, -3750 } }, { { 254432, 5 } } },
+	[9001] = { { { 529, 500 } }, { { 12843, 1 } }, specialFlags = 0 }, -- only once
+	[9002] = { { { 529, 500 } }, { { 12843, 1 } }, requiredRaces = 2 }, -- other races
+	[9003] = { { { 529, 500 } }, { { 12843, 1 } }, requiredMaxRep = { 529, 3000 } }, -- only at the beginning
+	[9004] = { { { 81, 100 } }, { { 13920, 1 } }, requiredRaces = 2 }, -- nothing for this character
+	[7483] = { { { 809, 200 } }, { { 18332, 1 }, { 12938, 2 } } }, -- hangs on a book
+	[9142] = { { { 529, 20 } }, { { 12844, 1 } } }, -- the token itself
+	[1] = { {}, { { 12840, 1 } } },
+}
+G.questie = true
+function GetLibQuestieDB()
+	if not G.questie then return nil, "none" end
+	local list = {}
+	for id in pairs(G.quests) do list[#list + 1] = id end
+	table.sort(list)
+	return {
+		Quest = { GetAllIds = function() return list end, Get = function(id, field)
+			local quest = G.quests[id]
+			if field == "specialFlags" then return quest.specialFlags or 1 end
+			if field == "reputationReward" then return quest[1] end
+			if field == "objectives" then local items = {} for i, row in ipairs(quest[2]) do items[i] = { row[1] } end return #items > 0 and { nil, nil, items } or nil end
+			return quest[field]
+		end },
+		Item = { Get = function(id, field) if id == 12844 and field == "questRewards" then return { 5402, 5404 } end end },
+	}
+end
+G.loaded = {}
+C_QuestLog = {
+	RequestLoadQuestByID = function(id) G.loaded[id] = true end,
+	GetQuestObjectives = function(id)
+		if not G.loaded[id] or G.silent then return {} end
+		local rows = {}
+		for i, row in ipairs(G.quests[id][2]) do rows[i] = { text = G.items[row[1]][1] .. ": 0/" .. row[2], type = "item", numRequired = row[2], numFulfilled = 0 } end
+		return rows
+	end,
+}
+G.factions = { [529] = { "Argent Dawn", 5000 }, [576] = { "Timbermaw Hold", 100 }, [59] = { "Thorium Brotherhood", 0 }, [92] = { "Gelkis Clan Centaur", 500 }, [93] = { "Magram Clan Centaur", 100 } }
+local STEPS = { { 0, 3000 }, { 3000, 9000 }, { 9000, 21000 }, { 21000, 42000 }, { 42000, 43000 } }
+C_Reputation = {
+	GetFactionDataByID = function(id)
+		local f = G.factions[id]
+		if not f then return nil end
+		for i = #STEPS, 1, -1 do
+			if f[2] >= STEPS[i][1] then return { factionID = id, name = f[1], reaction = i + 3, currentStanding = f[2], currentReactionThreshold = STEPS[i][1], nextReactionThreshold = STEPS[i][2] } end
+		end
+	end,
+	GetNumFactions = function() return 0 end,
+}
+for i, name in pairs({ [4] = "Neutral", [5] = "Friendly", [6] = "Honored", [7] = "Revered", [8] = "Exalted" }) do _G["FACTION_STANDING_LABEL" .. i] = name end
+function UnitRace() return "Human", "Human", 1 end
+G.diplomat = 0
+Constants = { LegacyConsts = { LEGACY_TREE_PROFESSIONS_ID = 1187, LEGACY_TREE_ADVENTURE_ID = 1188, LEGACY_TREE_PROGRESSION_ID = 1189 } }
+C_Traits = {
+	GetConfigIDByTreeID = function(tree) return tree end,
+	GetTreeNodes = function(tree) return tree == 1188 and { 1, 2 } or {} end,
+	GetNodeInfo = function(_, node) return { entryIDs = { node * 10 }, currentRank = node == 2 and G.diplomat or 3 } end,
+	GetEntryInfo = function(_, entry) return { definitionID = entry * 10 } end,
+	GetDefinitionInfo = function(definition) return { spellID = definition == 200 and 1225485 or 5 } end,
+}
 -- menus: build them at once, so that errors show
 local function Root()
 	local r = {}

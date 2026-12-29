@@ -8,7 +8,7 @@ ns.Bar = B
 local WIDTH = 260
 local frame
 
--- Optional lines under the main numbers: key, title, text (nil hides the line)
+-- Optional lines under the main numbers: key, title, text (nil hides the line) and another title
 B.LINES = {
 	{ "average", L.BAR_AVERAGE, function(v)
 		local average, _, count = S.Average(S.GroupKey(v))
@@ -26,10 +26,11 @@ B.LINES = {
 	{ "xp", L.XP_HOUR, function(v)
 		return v.xp > 0 and ns.Group(ns.Round(v.xp * 3600 / math.max(S.Time(v), 60))) or nil
 	end },
-	{ "rep", L.REP_HOUR, function(v)
-		local best, amount
-		for faction, won in pairs(v.rep) do if not amount or won > amount then best, amount = faction, won end end
-		return best and ("%s  %s"):format(ns.Group(ns.Round(amount * 3600 / math.max(S.Time(v), 60))), best) or nil
+	{ "rep", L.REP, function(v)
+		local faction, amount, others = S.TopRep(S.Rep(v))
+		if not faction then return nil end
+		local rate = L.PER_HOUR:format(ns.Round(amount * 3600 / math.max(S.Time(v), 60)))
+		return ns.RepText(amount) .. "  |cff999999" .. rate .. (others > 0 and "  " .. L.REP_MORE:format(others) or "") .. "|r", faction
 	end },
 	{ "limit", L.BAR_LIMIT, function(v)
 		local count, wait = S.Locks()
@@ -96,13 +97,38 @@ local function Menu(owner)
 end
 
 -- What unfolds under the buttons: { left, right } per line, "" for a gap
-local MOST_ITEMS = 10
+local MOST_ITEMS, MOST_FACTIONS = 10, 3
+local function Part(rep, faction)
+	local sum = 0
+	for key, amount in pairs(rep or {}) do if ns.Rep.Name(key) == faction then sum = sum + amount end end
+	return sum
+end
 local function Details(v)
 	local lines = { { L.COIN, ns.Money(v.coin) }, { L.LOOT, ns.Money(v.loot) } }
 	if v.quest > 0 then lines[#lines + 1] = { L.QUESTS, ns.Money(v.quest) } end
 	if v.repair + v.use > 0 then lines[#lines + 1] = { L.COSTS, ns.Money(-v.repair - v.use) } end
 	lines[#lines + 1] = { L.TIME_ACTIVE, ns.Duration(T.cur == v and T.LiveActive(v) or v.active) }
 	lines[#lines + 1] = { L.TIME_TOTAL, ns.Duration(v.total) }
+	-- reputation by faction, and where it came from
+	local reps = S.RepList(S.Rep(v))
+	if #reps > 0 then lines[#lines + 1] = "" end
+	for index = 1, math.min(#reps, MOST_FACTIONS) do
+		local faction = reps[index][1]
+		lines[#lines + 1] = { "|cffffffff" .. faction .. "|r", ns.RepText(reps[index][2]) }
+		local items = ns.db.settings.repItems and Part(v.irep, faction) or 0
+		if items >= 1 then
+			local direct = Part(v.rep, faction)
+			if math.abs(direct) >= 1 then lines[#lines + 1] = { "   " .. L.REP_DIRECT, ns.Gain(direct) } end
+			lines[#lines + 1] = { "   " .. L.REP_ITEMS, ns.Gain(items) }
+		end
+	end
+	if #reps > MOST_FACTIONS then lines[#lines + 1] = { L.MORE_ITEMS:format(#reps - MOST_FACTIONS), "" } end
+	if ns.db.settings.repItems then
+		local faction, paid, others = S.TopRep(v.paid or {})
+		if faction then
+			lines[#lines + 1] = { L.REP_PAID, ns.Gain(paid) .. (others > 0 and " (" .. L.REP_MORE:format(others) .. ")" or "") }
+		end
+	end
 	local items = S.Items(T.cur)
 	if #items > 0 then lines[#lines + 1] = "" end
 	for index = 1, math.min(#items, MOST_ITEMS) do
@@ -138,13 +164,13 @@ local function CreateSign()
 		sign.bars[index] = bar
 	end
 	sign:SetScript("OnUpdate", function(self)
-		-- (while idle the clock stands, and so does the dot)
+		-- (until the first loot the clock stands, and so does the dot)
 		self.dot:SetAlpha(self.state == "running" and 0.25 + 0.75 * math.abs(math.sin(GetTime() * 2.6)) or 0.45)
 	end)
 	return sign
 end
 
-local EDGES = { running = { 0.95, 0.74, 0.2 }, idle = { 0.45, 0.35, 0.1 }, paused = { 0, 0, 0 }, off = { 0, 0, 0 } }
+local EDGES = { running = { 0.95, 0.74, 0.2 }, waiting = { 0.45, 0.35, 0.1 }, paused = { 0, 0, 0 }, off = { 0, 0, 0 } }
 local BACKDROP = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 }
 
 local function SetState(state)
@@ -268,7 +294,7 @@ function B.Update()
 	end
 	if not frame then Create() end
 	frame:Show()
-	SetState(not v and "off" or (T.paused and "paused" or (T.IsIdle() and "idle" or "running")))
+	SetState(not v and "off" or (T.paused and "paused" or (T.IsWaiting() and "waiting" or "running")))
 	frame.place:SetText(v and S.Name(v) or L["WHY_" .. (T.why or "unknown"):upper()])
 
 	local compact, buttons = settings.compact, frame.buttons
@@ -293,10 +319,11 @@ function B.Update()
 		frame.time:SetPoint("TOPRIGHT", -26, -7)
 		if v then
 			for _, line in ipairs(B.LINES) do
-				local text = settings.lines[line[1]] and line[3](v)
+				local text, title
+				if settings.lines[line[1]] then text, title = line[3](v) end
 				if text then
 					used = used + 1
-					Row(used, y, line[2], text)
+					Row(used, y, title or line[2], text)
 					y = y - 14
 				end
 			end

@@ -25,6 +25,7 @@ local function Book(row, value, vendor)
 	local v = row.visit
 	S.AddItem(row.slice, row.id, row.count, value * row.count, vendor * row.count)
 	v.loot, v.vendor = v.loot + value * row.count, v.vendor + vendor * row.count
+	ns.Rep.Looted(v, row.id, row.count)
 	ns.Alerts.Looted(row.id, row.link, row.count, value * row.count)
 	if ns.Bar then ns.Bar.Update() end
 end
@@ -33,7 +34,7 @@ end
 function C.AddItem(link, count, gathered)
 	local id = tonumber(link:match("item:(%d+)"))
 	if not id or not Active() then return end
-	T.Touch(true)
+	T.Earned()
 	ns.db.itemCat[id] = P.Category(id, gathered)
 	local row = { visit = T.cur, slice = Slice(T.cur), id = id, link = link, count = count, tries = 0 }
 	local value, vendor = P.Get(id, link)
@@ -90,6 +91,7 @@ local function OnSpell(unit, _, spellID)
 	if unit ~= "player" then return end
 	spellID = Plain(spellID)
 	if not spellID then return end
+	ns.Rep.Cast(spellID)
 	if not gatherNames then
 		gatherNames = {}
 		for id, kind in pairs(GATHER) do
@@ -100,7 +102,6 @@ local function OnSpell(unit, _, spellID)
 	-- (every rank has its own number, but they all share the name)
 	local kind = GATHER[spellID] or gatherNames[ns.Call(C_Spell.GetSpellName, spellID) or ""]
 	if kind then gather, gatherTime = kind, GetTime() end
-	T.Touch(kind ~= nil and kind ~= "disenchant")
 end
 
 local windowGather -- of the loot window that is open or was just closed
@@ -139,7 +140,6 @@ local function OnLootOpened()
 		local guid = ns.Call(GetLootSourceInfo, 1)
 		if type(guid) == "string" then T.SeenCopy(guid) end
 	end
-	T.Touch(true)
 end
 
 -- A line was hidden: whatever left the loot window at that moment is ours
@@ -222,7 +222,7 @@ end
 
 local function AddCoin(copper)
 	if copper <= 0 or not Active() then return end
-	T.Touch(true)
+	T.Earned()
 	local v = T.cur
 	local slice = Slice(v)
 	slice.c, v.coin = slice.c + copper, v.coin + copper
@@ -287,6 +287,8 @@ function C.AddRepair(cost)
 		if e.start < since - 86400 then break end
 		if e.char == ns.charKey and e.stop >= since then Share(e) end
 	end
+	-- (nothing earned yet anywhere: the running visit takes it)
+	if #shares == 0 then shares[1] = T.cur end
 	local rest = cost
 	for index, e in ipairs(shares) do
 		local part = index == #shares and rest or ns.Round(cost * e.active / whole)
@@ -386,7 +388,6 @@ local function OnXP()
 		local won = nowLevel > level and (xpMax - xp) + now or now - xp
 		if won > 0 then
 			T.cur.xp = T.cur.xp + won
-			T.Touch(true)
 		end
 	end
 	xp, xpMax, level = now, nowMax, nowLevel
@@ -404,13 +405,12 @@ local function OnReputation(text)
 		sign = -1
 	end
 	amount = tonumber(amount)
-	if faction and amount then T.cur.rep[faction] = (T.cur.rep[faction] or 0) + amount * sign end
+	if faction and amount then ns.Rep.Gained(faction, amount * sign) end
 end
 
 local function OnKill(_, target)
 	if not Active() then return end
 	T.cur.kills = T.cur.kills + 1
-	T.Touch(true)
 	target = Plain(target)
 	if target then T.SeenCopy(target) end
 end
@@ -420,7 +420,6 @@ local function OnBoss(id, name, _, _, success)
 	if not Active() or (success ~= 1 and success ~= true) then return end
 	name = Plain(name) or ("#" .. (Plain(id) or "?"))
 	T.cur.bosses[#T.cur.bosses + 1] = { name, time() - T.cur.start }
-	T.Touch(true)
 end
 
 local resetMatch
@@ -463,7 +462,8 @@ local handlers = {
 	LOOT_ITEM_ROLL_WON = OnRollWon,
 	CHAT_MSG_MONEY = OnChatMoney,
 	PLAYER_MONEY = OnMoney,
-	QUEST_TURNED_IN = function(_, _, reward)
+	QUEST_TURNED_IN = function(quest, _, reward)
+		ns.Rep.TurnedIn(Plain(quest))
 		reward = Plain(reward)
 		if reward and reward > 0 and Active() then T.cur.quest = T.cur.quest + reward end
 	end,

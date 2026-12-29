@@ -7,7 +7,7 @@ local sort, down = "date", true
 local selected          -- id of the entry shown on the right
 local marked = {}       -- ids chosen with Ctrl
 local deleted           -- last deleted entry, for undo
-local list, detail, sumText, controls = nil, {}, nil, {}
+local list, repList, detail, sumText, controls = nil, nil, {}, nil, {}
 
 local Entry = UI.Find
 
@@ -83,6 +83,8 @@ local function Compare(a, b)
 	Row(L.COSTS, a.repair + a.use, b.repair + b.use, ns.MoneyShort)
 	Row(L.KILLS, a.kills, b.kills, tostring)
 	Row(L.XP, a.xp, b.xp, ns.Group)
+	local repA, repB = S.Rep(a), S.Rep(b)
+	for _, faction in ipairs(S.Factions({ a, b })) do Row("|cff9db8ff" .. faction .. "|r", repA[faction] or 0, repB[faction] or 0, ns.Gain) end
 	local catsA, catsB = S.Cats(a), S.Cats(b)
 	for _, cat in ipairs(ns.Prices.CATS) do
 		if (catsA[cat] or 0) + (catsB[cat] or 0) > 0 then
@@ -177,7 +179,7 @@ end
 
 local SORTS = {
 	date = function(e) return e.start end, place = function(e) return S.Name(e) end, char = function(e) return e.char end,
-	time = S.Time, net = S.Net, rate = function(e) return S.Time(e) < 60 and -1e12 or S.Rate(e) end,
+	rep = function(e) return select(2, S.TopRep(S.Rep(e))) or 0 end, time = S.Time, net = S.Net, rate = function(e) return S.Time(e) < 60 and -1e12 or S.Rate(e) end,
 }
 
 local function Sort(entries)
@@ -235,7 +237,11 @@ local function BuildDetail(page)
 		{ 200, "LEFT", function(item)
 			return item.count .. "x " .. ns.ItemText(item.id) .. (ns.db.ignoredItems[item.id] and " |cff777777(" .. L.IGNORED .. ")|r" or "")
 		end },
-		{ 68, "RIGHT", function(item) return ns.MoneyShort(item.value) end },
+		{ 68, "RIGHT", function(item)
+			-- (turn-in items are mostly worth no money at all)
+			if item.value == 0 and item.rep then return ns.RepText(item.rep) end
+			return ns.MoneyShort(item.value)
+		end },
 	}, {
 		icon = function(item) return ns.ItemIcon(item.id) end, empty = L.NO_ITEMS,
 		onClick = function(item, mouse, row)
@@ -296,7 +302,9 @@ local function FillDetail(e)
 	if e.deaths > 0 then extra[#extra + 1] = L.DEATHS .. ": " .. e.deaths end
 	if e.bosses and #e.bosses > 0 then extra[#extra + 1] = L.BOSSES .. ": " .. #e.bosses end
 	if e.xp > 0 then extra[#extra + 1] = L.XP .. ": " .. ns.Group(e.xp) end
-	for faction, amount in pairs(e.rep or {}) do extra[#extra + 1] = ("%s %+d"):format(faction, amount) end
+	local reps = S.RepList(S.Rep(e))
+	for index = 1, math.min(#reps, #reps > 3 and 2 or 3) do extra[#extra + 1] = reps[index][1] .. " " .. ns.RepText(reps[index][2]) end
+	if #reps > 3 then extra[#extra + 1] = L.REP_MORE:format(#reps - 2) end
 	if e.kind == "run" and not IsLive(e) then
 		local runs, span = S.Series(e)
 		if #runs > 1 then
@@ -323,7 +331,16 @@ local function FillDetail(e)
 		end, nil, index }
 	end
 	detail.chart:Set(bars)
-	detail.items:Set(S.Items(e), true)
+	local items = S.Items(e)
+	for _, item in ipairs(items) do
+		local worth = ns.db.settings.repItems and e.give and select(2, S.TopRep(e.give[item.id] or {})) or nil
+		-- (a single piece can be worth less than one point)
+		if e.give and e.give[item.id] and ns.db.settings.repItems and not worth then
+			for _, each in pairs(e.give[item.id]) do worth = math.max(worth or 0, each) end
+		end
+		item.rep = worth and worth * item.count
+	end
+	detail.items:Set(items, true)
 	local today = S.ValueToday(e)
 	detail.today:SetText(today and e.loot > 0 and L.TODAY_VALUE:format(ns.MoneyShort(today)) .. " " .. ns.Delta(today, e.loot)
 		or (not today and L.ITEMS_GONE or ""))
@@ -349,14 +366,17 @@ UI.AddTab("TAB_HISTORY", function(page)
 	end)
 	reset:SetPoint("TOPRIGHT", 0, 0)
 
-	list = W.List(page, 558, 446, {
-		{ 104, "LEFT", function(e) return IsLive(e) and "|cff5fd38d" .. LiveText(e) .. "|r" or UI.Date(e.start) end, L.DATE, "date" },
-		{ 156, "LEFT", function(e) return S.Name(e) .. (e.note and " |cffd8c98a*|r" or "") end, L.PLACE, "place" },
-		{ 88, "LEFT", function(e) return ns.CharText(e.char) end, L.CHARACTER, "char" },
-		{ 58, "RIGHT", function(e) return ns.Duration(S.Time(e)) end, L.TIME, "time" },
-		{ 66, "RIGHT", function(e) return ns.MoneyShort(S.Net(e)) end, L.EARNED, "net" },
-		{ 66, "RIGHT", UI.Rate, L.GOLD_HOUR, "rate" },
-	}, {
+	local function Columns(date, place, char, time, net, rate)
+		return {
+			{ date, "LEFT", function(e) return IsLive(e) and "|cff5fd38d" .. LiveText(e) .. "|r" or UI.Date(e.start) end, L.DATE, "date" },
+			{ place, "LEFT", function(e) return S.Name(e) .. (e.note and " |cffd8c98a*|r" or "") end, L.PLACE, "place" },
+			{ char, "LEFT", function(e) return ns.CharText(e.char) end, L.CHARACTER, "char" },
+			{ time, "RIGHT", function(e) return ns.Duration(S.Time(e)) end, L.TIME, "time" },
+			{ net, "RIGHT", function(e) return ns.MoneyShort(S.Net(e)) end, L.EARNED, "net" },
+			{ rate, "RIGHT", UI.Rate, L.GOLD_HOUR, "rate" },
+		}
+	end
+	local options = {
 		head = true, empty = L.HISTORY_EMPTY,
 		sort = function() return sort end,
 		onSort = function(key)
@@ -379,8 +399,18 @@ UI.AddTab("TAB_HISTORY", function(page)
 			end
 			UI.Refresh()
 		end,
-	})
+		onEnter = function(e, row) UI.RepTooltip(row, S.Name(e), S.Rep(e), S.Time(e)) end,
+	}
+	list = W.List(page, 558, 446, Columns(104, 156, 88, 58, 66, 66), options)
 	list:SetPoint("TOPLEFT", 0, -30)
+	-- the same with a column for reputation, shown if there is any
+	local columns = Columns(98, 138, 78, 54, 60, 60)
+	columns[7] = { 52, "RIGHT", function(e)
+		local faction, amount = S.TopRep(S.Rep(e))
+		return faction and ns.RepText(amount) or ""
+	end, L.REP, "rep" }
+	repList = W.List(page, 558, 446, columns, options)
+	repList:SetPoint("TOPLEFT", 0, -30)
 
 	sumText = W.Text(page)
 	sumText:SetPoint("BOTTOMLEFT", 2, 31)
@@ -411,8 +441,13 @@ end, function()
 	if controls.text:GetText() ~= UI.filter.text then controls.text:SetText(UI.filter.text) end
 	local entries = UI.Entries()
 	local sum = S.Sum(entries)
+	local withRep = false
+	for _, e in ipairs(entries) do if S.TopRep(S.Rep(e)) then withRep = true break end end
+	if sort == "rep" and not withRep then sort, down = "date", true end
 	Sort(entries)
-	list:Set(entries, true)
+	list:SetShown(not withRep)
+	repList:SetShown(withRep)
+	;(withRep and repList or list):Set(entries, true)
 	sumText:SetText(L.SUM:format(sum.count, ns.Duration(sum.time), ns.MoneyShort(sum.net), ns.MoneyShort(sum.rate)))
 	local ids = #Marked()
 	controls.compare:SetEnabled(ids == 2)
