@@ -54,6 +54,7 @@ Left-click shows or hides the small window, right-click opens the menu with the 
 
 - Questie is optional. Without it only the reputation reported by the game counts. Its database is read a few seconds after the login, old entries are completed then.
 - Entries of a zone are saved three minutes after you left, those of a dungeon after twenty, in case you come back. They are listed right away. Both times can be changed.
+- While you are dead the entry stays open, however long the way back to your body takes. If you take the spirit healer instead, a new entry begins after three minutes in the zone, or as soon as you loot something there.
 - Cities, battlegrounds, arenas and flights with a flight master are not tracked. Any other place can be excluded with a right-click.
 - Different wings of a dungeon are one place for the game. Name an entry to compare a wing or route on its own.
 - The newest 2,000 entries keep their full list of items, older ones keep all totals. This can be changed too.

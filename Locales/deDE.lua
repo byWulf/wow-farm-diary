@@ -72,7 +72,7 @@ for key, text in pairs({
 	SET_VALUE_HINT = "Der Wert wird beim Looten festgehalten. Änderungen gelten für den laufenden und neue Einträge. Späteres Verkaufen zählt nicht noch einmal.",
 	SET_TRACK = "Aufzeichnung", SET_TIME = "Gold/h nach", SET_TIME_TIP = "Farmzeit läuft vom ersten bis zum letzten Loot, Wartezeit dazwischen zählt mit. Gesamt enthält auch die Zeit davor und danach.",
 	SET_ZONE_GRACE = "Zone: fortsetzen binnen", SET_ZONE_GRACE_TIP = "Kommst du in dieser Zeit zurück, läuft der Eintrag weiter, statt dass ein neuer beginnt.",
-	SET_RUN_GRACE = "Instanz: fortsetzen binnen", SET_RUN_GRACE_TIP = "Lässt Zeit für den Weg zurück zur Leiche oder zum Händler. Eine zurückgesetzte Instanz ist immer ein neuer Eintrag.",
+	SET_RUN_GRACE = "Instanz: fortsetzen binnen", SET_RUN_GRACE_TIP = "Lässt Zeit für den Weg zum Händler. Solange du tot bist, bleibt der Eintrag immer offen. Eine zurückgesetzte Instanz ist immer ein neuer Eintrag.",
 	SET_MIN_TIME = "Kürzester Eintrag", SET_MIN_VALUE = "Kleinster Eintrag", SET_MIN_TIP = "Alles darunter wird nicht gespeichert. Orte ohne Beute werden es nie.",
 	SET_KEEP = "Einträge mit Beuteliste", SET_KEEP_TIP = "Ältere Einträge behalten alle Summen, aber nicht die einzelnen Gegenstände. Das lässt sich nicht rückgängig machen.",
 	SET_TRAVEL = "Zeit davor und danach mitzählen", SET_TRAVEL_TIP = "Die Farmzeit läuft dann von der Ankunft bis zum Verlassen, nicht nur vom ersten bis zum letzten Loot.",

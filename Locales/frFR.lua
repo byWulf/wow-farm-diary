@@ -63,7 +63,7 @@ for key, text in pairs({
 	SET_VALUE_HINT = "La valeur est fixée au moment du butin. Les changements concernent l'entrée en cours et les nouvelles. Vendre plus tard ne compte pas une seconde fois.",
 	SET_TRACK = "Suivi", SET_TIME = "Or/h selon", SET_TIME_TIP = "Farm va du premier au dernier butin, attente comprise. Total contient aussi le temps avant et après.",
 	SET_ZONE_GRACE = "Zone : reprise sous", SET_ZONE_GRACE_TIP = "Revenez dans ce délai et l'entrée continue.",
-	SET_RUN_GRACE = "Instance : reprise sous", SET_RUN_GRACE_TIP = "Laisse le temps de revenir à votre corps ou d'aller chez un marchand. Une instance réinitialisée est toujours une nouvelle entrée.",
+	SET_RUN_GRACE = "Instance : reprise sous", SET_RUN_GRACE_TIP = "Laisse le temps d'aller chez un marchand. Tant que vous êtes mort, l'entrée reste toujours ouverte. Une instance réinitialisée est toujours une nouvelle entrée.",
 	SET_MIN_TIME = "Entrée la plus courte", SET_MIN_VALUE = "Entrée la plus petite", SET_MIN_TIP = "En dessous, rien n'est enregistré. Les lieux sans butin ne le sont jamais.",
 	SET_KEEP = "Entrées avec objets", SET_KEEP_TIP = "Les plus anciennes gardent les totaux, mais pas les objets. Irréversible.",
 	SET_TRAVEL = "Compter le temps avant et après", SET_TRAVEL_TIP = "Le temps de farm va alors de l'arrivée au départ, pas seulement du premier au dernier butin.",

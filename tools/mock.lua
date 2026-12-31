@@ -140,6 +140,7 @@ function RegionalUniqueNamesEnabled() return true end
 function UnitNameUnmodified() return G.char:match("^(%S+) (%S+)$") end
 function UnitIsAFK() return G.afk or false end
 function UnitAffectingCombat() return G.combat or false end
+function UnitIsDeadOrGhost() return G.dead or false end
 function UnitOnTaxi() return G.taxi or false end
 function GetUnitSpeed() return G.speed or 0 end
 function UnitGUID() return G.guid end

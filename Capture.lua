@@ -13,6 +13,12 @@ local Plain = ns.Plain
 
 local function Active() return T.cur ~= nil and not T.paused end
 
+-- The same for something earned at this very place
+local function Earning()
+	if T.cur and T.cur.free then T.Update(true) end
+	return Active()
+end
+
 local function Slice(v) return S.Slice(v.b, floor(math.max(time() - v.start, 0) / S.STEP)) end
 
 ---------------------------------------------------------------------------
@@ -33,7 +39,7 @@ end
 -- `gathered`: herb, ore, leather or fish if the item came out of a node, a beast or the water
 function C.AddItem(link, count, gathered)
 	local id = tonumber(link:match("item:(%d+)"))
-	if not id or not Active() then return end
+	if not id or not Earning() then return end
 	T.Earned()
 	ns.db.itemCat[id] = P.Category(id, gathered)
 	local row = { visit = T.cur, slice = Slice(T.cur), id = id, link = link, count = count, tries = 0 }
@@ -221,7 +227,7 @@ function C.ParseCoins(text)
 end
 
 local function AddCoin(copper)
-	if copper <= 0 or not Active() then return end
+	if copper <= 0 or not Earning() then return end
 	T.Earned()
 	local v = T.cur
 	local slice = Slice(v)
@@ -388,11 +394,9 @@ local xp, xpMax, level
 local function OnXP()
 	local now, nowMax, nowLevel = Plain(UnitXP("player")), Plain(UnitXPMax("player")), UnitLevel("player")
 	if not now or not nowMax then return end
-	if xp and Active() then
+	if xp then
 		local won = nowLevel > level and (xpMax - xp) + now or now - xp
-		if won > 0 then
-			T.cur.xp = T.cur.xp + won
-		end
+		if won > 0 and Earning() then T.cur.xp = T.cur.xp + won end
 	end
 	xp, xpMax, level = now, nowMax, nowLevel
 end
@@ -400,7 +404,7 @@ end
 local repUp, repDown
 local function OnReputation(text)
 	text = Plain(text)
-	if not text or not Active() then return end
+	if not text or not Earning() then return end
 	if not repUp then repUp, repDown = ns.Matcher(FACTION_STANDING_INCREASED), ns.Matcher(FACTION_STANDING_DECREASED) end
 	local faction, amount = repUp(text)
 	local sign = 1
@@ -413,7 +417,7 @@ local function OnReputation(text)
 end
 
 local function OnKill(_, target)
-	if not Active() then return end
+	if not Earning() then return end
 	T.cur.kills = T.cur.kills + 1
 	target = Plain(target)
 	if target then T.SeenCopy(target) end
@@ -429,7 +433,7 @@ end
 local resetMatch
 local function OnSystem(text)
 	text = Plain(text)
-	if not text or #T.parked == 0 then return end
+	if not text or #T.parked == 0 and not (T.cur and T.cur.out) then return end
 	resetMatch = resetMatch or ns.Matcher(INSTANCE_RESET_SUCCESS)
 	local name = resetMatch(text)
 	if name then T.InstanceReset(name) end
@@ -469,7 +473,7 @@ local handlers = {
 	QUEST_TURNED_IN = function(quest, _, reward)
 		ns.Rep.TurnedIn(Plain(quest))
 		reward = Plain(reward)
-		if reward and reward > 0 and Active() then T.cur.quest = T.cur.quest + reward end
+		if reward and reward > 0 and Earning() then T.cur.quest = T.cur.quest + reward end
 	end,
 	UNIT_SPELLCAST_SUCCEEDED = OnSpell,
 	BAG_UPDATE_DELAYED = OnBags,
@@ -479,7 +483,10 @@ local handlers = {
 	PARTY_KILL = OnKill,
 	ENCOUNTER_END = OnBoss,
 	CHAT_MSG_SYSTEM = OnSystem,
-	PLAYER_DEAD = function() if Active() then T.cur.deaths = T.cur.deaths + 1 end end,
+	PLAYER_DEAD = function()
+		if T.cur then T.cur.died = true end
+		if Active() then T.cur.deaths = T.cur.deaths + 1 end
+	end,
 	PLAYER_TARGET_CHANGED = function() Guid("target") end,
 	NAME_PLATE_UNIT_ADDED = function(unit) if T.cur and T.cur.kind == "run" and (T.cur.prev or not T.cur.uid) then Guid(unit) end end,
 	MERCHANT_SHOW = Window("merchant", true), MERCHANT_CLOSED = Window("merchant"),

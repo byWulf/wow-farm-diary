@@ -8,7 +8,7 @@ local function Is(what, got, want)
 	write(("FAILED %s: got %s, want %s\n"):format(what, tostring(got), tostring(want)))
 end
 local ns
-local function Fresh() FarmDiaryDB = nil G.instance, G.combat, G.speed, G.guid, G.group, G.afk, G.taxi = nil, false, 0, nil, 1, false, false
+local function Fresh() FarmDiaryDB = nil G.instance, G.combat, G.speed, G.guid, G.group, G.afk, G.taxi, G.dead = nil, false, 0, nil, 1, false, false, false
 	G.zone = { map = 1449, name = "Un'Goro Crater" } G.unloaded = {} G.repair = 0 G.bags = {} G.money = 5000000 G.char = "Tester Example" ns = G.Load() end
 local function Reload() G.Event("PLAYER_LOGOUT") ns = G.Load() end
 local function Entries() return ns.db.entries end
@@ -137,6 +137,56 @@ e = Entries()[1]
 Is("run money", e.coin, 12005) Is("run loot", e.loot, 247000) Is("run boss", e.bosses[1][1], "Alzzin") Is("run deaths", e.deaths, 1) Is("run group", e.grp, 5)
 Is("run time", math.abs(e.active - 280) <= 4, true) Is("run total", math.abs(e.total - 600) <= 4, true)
 Is("one dungeon used", #ns.db.locks, 1)
+
+-- dead: the run stays open however long the way back takes, even if the copy got a new number
+local function Die() G.dead = true G.Event("PLAYER_DEAD") end
+local function Revive() G.dead = false end
+for _, kind in ipairs({ "party", "raid" }) do
+	Fresh()
+	local function In() G.instance = { id = 429, name = "Dire Maul", type = kind } G.Event("PLAYER_ENTERING_WORLD") end
+	In() Creature(429, "77") Fight(100) G.Loot(12363) Fight(50)
+	local cur = ns.Tracker.cur
+	Die() G.Go(1444, "Feralas") G.Wait(900) G.Go(1449, "Un'Goro Crater") G.Wait(1000)
+	Is(kind .. " still open", ns.Tracker.cur, cur) Is(kind .. " nothing parked", #ns.Tracker.parked, 0)
+	Reload() cur = ns.Tracker.cur Is(kind .. " open after a reload", cur.key, "i429") G.Wait(5)
+	In() Revive() G.Wait(3) Creature(429, "78")
+	Is(kind .. " same run", ns.Tracker.cur, cur) Is(kind .. " new number", cur.uid, "78") Is(kind .. " alive", cur.died, nil)
+	G.Loot(12363) G.Go(1444, "Feralas") G.Wait(100) In() G.Wait(5) Creature(429, "78") G.Wait(2)
+	Is(kind .. " later way out", ns.Tracker.cur.coin == 0 and ns.Tracker.cur.loot, 494000)
+	G.Go(1444, "Feralas") G.Wait(1300)
+	Is(kind .. " one entry", #Entries(), 1) Is(kind .. " deaths", Entries()[1].deaths, 1)
+	Is(kind .. " way back is part of it", math.abs(Entries()[1].active - (30 + 50 + 1900 + 8)) <= 5, true)
+end
+-- revived by the spirit healer: another three minutes, then the zone gets its own visit
+local function Healer() Fresh() G.Enter(429, "Dire Maul") Creature(429, "77") Fight(100) G.Loot(12363) Fight(50) Die() G.Go(1444, "Feralas") G.Wait(400) Revive() end
+Healer() local held = ns.Tracker.cur
+G.Wait(170) Is("not yet", ns.Tracker.cur, held) G.Wait(15)
+Is("switched", ns.Tracker.cur.key, "z1444") Is("the zone began with the revival", math.abs(ns.Tracker.cur.total - 183) <= 4, true)
+Is("run is parked", ns.Tracker.parked[1], held) Is("away since the revival", math.abs(held.away - 183) <= 4, true)
+Is("total ends with the revival", math.abs(held.total - 550) <= 4, true) Is("run cut", math.abs(held.active - 30) <= 2, true)
+G.Wait(1050) Is("then saved", #Entries(), 1)
+-- back in within that time
+Healer() held = ns.Tracker.cur G.Wait(100) G.Enter(429, "Dire Maul") G.Wait(4) G.Loot(12363)
+Is("back in", ns.Tracker.cur, held) Is("all of it counts", math.abs(held.active - (30 + 50 + 400 + 104)) <= 4, true) Is("total too", math.abs(held.total - 654) <= 4, true)
+-- loot in the zone belongs to the zone
+Healer() held = ns.Tracker.cur G.Wait(20) G.Loot(13464)
+Is("loot switches", ns.Tracker.cur.key, "z1444") Is("zone loot", ns.Tracker.cur.loot, 8550) Is("run loot unchanged", held.loot, 247000)
+-- money or a quest in the city: no visit there, no error either
+Healer() G.Wait(5) G.Go(1453, "Stormwind") G.Event("QUEST_TURNED_IN", 1, 900, 5000) G.Loot(13464) G.Wait(3)
+Is("city after the healer", ns.Tracker.cur, nil) Is("why city", ns.Tracker.why, "city")
+-- straight into another dungeon, a reset while dead, pause and finish while held open
+Healer() G.Wait(20) G.Enter(230, "Blackrock Depths") G.Wait(3) Is("other dungeon at once", ns.Tracker.cur.key, "i230")
+Healer() G.dead = true G.Event("CHAT_MSG_SYSTEM", "Dire Maul has been reset.") Is("reset while dead", #Entries(), 1)
+G.Wait(3) G.Enter(429, "Dire Maul") G.dead = false G.Wait(3) Is("fresh run after it", ns.Tracker.cur.key .. ns.Tracker.cur.loot, "i4290")
+Healer() held = ns.Tracker.cur G.Wait(20) ns.Tracker.TogglePause() G.Wait(20) Is("pause while held", ns.Tracker.paused and ns.Tracker.cur == held, true)
+ns.Tracker.TogglePause() ns.Tracker.Finish() Is("finish while held", #Entries(), 1) Is("then the zone", ns.Tracker.cur.key, "z1444")
+-- dead in a zone, the graveyard lies in the next one
+Fresh() Fight(20) G.Loot(13464) held = ns.Tracker.cur Die() G.Go(1450, "Moonglade") G.Wait(500) Is("zone stays open", ns.Tracker.cur, held)
+G.Go(1449, "Un'Goro Crater") Revive() G.Wait(3) Is("zone goes on", ns.Tracker.cur, held) G.Go(1450, "Moonglade") G.Wait(3) Is("alive it switches as ever", ns.Tracker.cur.key, "z1450")
+-- a raid left alive: a new number is no new raid
+Fresh() G.instance = { id = 409, name = "Molten Core", type = "raid" } G.Event("PLAYER_ENTERING_WORLD") Creature(409, "1") Fight(50) G.Loot(12363)
+held = ns.Tracker.cur G.Go(1444, "Feralas") G.Wait(400) G.instance = { id = 409, name = "Molten Core", type = "raid" } G.Event("PLAYER_ENTERING_WORLD") Creature(409, "2")
+Is("same raid", ns.Tracker.cur, held) Is("raids use up no dungeon", #ns.db.locks, 0)
 
 -- the result is known at the exit, although the run may still go on
 Fresh()

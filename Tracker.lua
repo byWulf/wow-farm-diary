@@ -35,7 +35,7 @@ function T.Resolve()
 	local place
 	if instanceType == "party" or instanceType == "raid" or instanceType == "scenario" then
 		if not instanceID or not name then return nil end
-		place = { kind = "run", key = "i" .. instanceID, name = name, inst = instanceID, limited = instanceType == "party" }
+		place = { kind = "run", key = "i" .. instanceID, name = name, inst = instanceID, limited = instanceType == "party", raid = instanceType == "raid" or nil }
 		-- (1 is the normal difficulty of dungeons, 0 means there are none)
 		if instanceType == "party" and difficulty and difficulty > 1 then
 			place.key = place.key .. ":" .. difficulty
@@ -142,7 +142,7 @@ end
 local function New(place)
 	local now = time()
 	return {
-		id = S.NextID(), kind = place.kind, key = place.key, inst = place.inst,
+		id = S.NextID(), kind = place.kind, key = place.key, inst = place.inst, raid = place.raid,
 		char = ns.charKey, level = UnitLevel("player"), start = now, stop = now, seen = now, last = now,
 		total = 0, active = 0, coin = 0, loot = 0, vendor = 0, quest = 0, repair = 0, use = 0,
 		xp = 0, kills = 0, deaths = 0, rep = {}, bosses = {}, grp = 1, b = {},
@@ -195,10 +195,11 @@ local function Close(v)
 	return e
 end
 
-local function Park(v)
+local function Park(v, since)
 	v = Whole(v)
 	Crop(v)
-	v.away, v.left = 0, time()
+	v.left = since or time()
+	v.away = time() - v.left
 	T.parked[#T.parked + 1] = v
 	-- The result of a run is wanted at the exit, not when its grace period is over
 	if v.kind == "run" and HasLoot(v) then
@@ -235,30 +236,71 @@ local function Save()
 	live.cur, live.parked, live.paused = T.cur, T.parked, T.paused or nil
 end
 
--- Compares the place you are at with the running visit
-function T.Update()
+local function IsDead() return ns.Plain(UnitIsDeadOrGhost("player")) and true or false end
+
+-- Died here and now elsewhere: the visit stays open for as long as you are dead, however long the
+-- way back takes. Alive again elsewhere (spirit healer), it still has the grace period of a zone:
+-- `free` is when that began, the clock stands from then on. Returns true to keep the visit.
+local function Holds(v, place, now)
+	local dead = IsDead()
+	if not v.died and not dead then return false end
+	v.died, v.out = true, true
+	if dead then
+		v.free, v.freeKey = nil, nil
+		return true
+	end
+	if not v.free then
+		if not T.paused then
+			T.Touch()
+			AddTotal(v, now)
+		end
+		v.free, v.freeKey = now, place and place.key
+	end
+	-- (inside another instance there is no doubt)
+	return not (place and place.kind == "run") and now - v.free < ns.db.settings.zoneGrace * 60
+end
+
+-- Compares the place you are at with the running visit. `earned`: something is about to be
+-- counted here, so a visit that is only held open for your return is over.
+function T.Update(earned)
 	local place, why = T.Resolve()
 	if place == nil then return end
-	T.why = why
 	local old = T.cur
-	if old and place and old.key == place.key then return end
 	local now = time()
+	if old and place and old.key == place.key then
+		if old.out then
+			-- Back from the graveyard. After a wipe the copy may have got a new number.
+			old.out, old.free, old.freeKey, old.uid = nil, nil, nil, nil
+		end
+		old.died = IsDead() or nil
+		return
+	end
+	local since
 	if old then
-		if not T.paused then
+		if Holds(old, place, now) and not (earned and old.free) then return end
+		since = old.free
+		if not T.paused and not since then
 			T.Touch() -- (leaving is a sign of life)
 			AddTotal(old, now)
 		end
+		-- (the new visit began with the revival, if you stayed there)
+		local arrived = since and place and place.key == old.freeKey and since or now
 		T.cur = nil
+		old.died, old.out, old.free, old.freeKey = nil, nil, nil, nil
 		-- (paused by hand, then a flight within the zone: still paused after the landing)
 		old.held = T.paused and why == "flight" or nil
-		Park(old)
+		Park(old, since)
+		since = arrived
 	end
+	T.why = why
 	T.paused = false
 	if place then
 		local back = TakeParked(place.key)
-		if back and not (back.kind == "run" and back.uid) then Uncrop(back) end
+		-- (a raid is bound to its lockout, whatever number its copy has)
+		local unsure = back and back.kind == "run" and back.uid and not back.raid
+		if back and not unsure then Uncrop(back) end
 		if back and back.kind == "run" then
-			if back.uid then
+			if unsure then
 				-- Same instance or a fresh one? Only a creature can tell (T.SeenCopy). Until then the
 				-- continuation is kept apart.
 				local first = back
@@ -267,13 +309,16 @@ function T.Update()
 			else
 				back.total = back.total + back.away
 				if Counts(back) then AddActive(back, now, back.away) end
+				back.uid = nil
 			end
 		end
 		if back and back.held then T.paused = true end
 		for _, v in ipairs(T.parked) do v.held = nil end
 		T.cur = back or New(place)
 		T.cur.held = nil
-		T.cur.seen, T.cur.last = now, now
+		if back then since = now end
+		T.cur.start = back and back.start or since or now
+		T.cur.seen, T.cur.last = since or now, since or now
 		if not back then
 			if place.kind == "run" and place.limited then S.AddLock(T.cur.id) end
 			ns.Alerts.Arrived(T.cur)
@@ -352,8 +397,10 @@ function T.TogglePause()
 		T.paused = false
 		v.seen, v.last = now, now
 	else
-		T.Touch()
-		AddTotal(v, now)
+		if not v.free then
+			T.Touch()
+			AddTotal(v, now)
+		end
 		T.paused = true
 	end
 	Save()
@@ -364,7 +411,7 @@ end
 function T.Finish()
 	local v = T.cur
 	if not v then return end
-	if not T.paused then T.Touch(); AddTotal(v, time()) end
+	if not T.paused and not v.free then T.Touch(); AddTotal(v, time()) end
 	T.cur, T.paused = nil, false
 	local saved = Close(v)
 	if not saved then ns.Print(L.NOT_SAVED) end
@@ -395,13 +442,22 @@ end
 -- Game events
 ---------------------------------------------------------------------------
 
--- An instance was reset: parked runs of it are complete. Without a name all of them are.
+-- An instance was reset: runs of it that you left are complete, dead or not. Without a name all
+-- of them are.
 function T.InstanceReset(name)
-	CloseParked(function(v)
+	local function Fits(v)
 		if v.kind ~= "run" then return false end
 		local place = ns.db.places[v.key]
 		return not name or (place and place.name:sub(1, #name) == name)
-	end)
+	end
+	CloseParked(Fits)
+	local v = T.cur
+	if v and v.out and Fits(v) then
+		if not T.paused and not v.free then T.Touch(); AddTotal(v, time()) end
+		T.cur, T.paused = nil, false
+		Close(v)
+		T.Update()
+	end
 	Save()
 end
 
@@ -436,7 +492,7 @@ function T.Load()
 end
 
 function T.Logout()
-	if T.cur and not T.paused then
+	if T.cur and not T.paused and not T.cur.free then
 		T.Touch()
 		AddTotal(T.cur, time())
 	end
@@ -449,7 +505,7 @@ function T.Tick()
 	local passed = lastTick and max(now - lastTick, 0) or 0
 	lastTick = now
 	local v = T.cur
-	if v and not T.paused then
+	if v and not T.paused and not v.free then
 		AddTotal(v, now)
 		T.Touch()
 		local group = IsInGroup() and GetNumGroupMembers() or 1
