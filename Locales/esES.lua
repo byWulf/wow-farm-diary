@@ -62,7 +62,7 @@ for key, text in pairs({
 	SOURCES_FOUND = "Addons de precios: %s", SOURCES_NONE = "Sin addon de precios: todo cuenta a precio de vendedor. Se admiten TradeSkillMaster y Auctionator.",
 	SET_VALUE_HINT = "El valor se fija al saquear. Los cambios afectan a la entrada en curso y a las nuevas. Vender después no cuenta otra vez.",
 	SET_TRACK = "Registro", SET_TIME = "Oro/h según", SET_TIME_TIP = "Farmeo va del primer al último botín, con la espera intermedia. Total incluye también el tiempo de antes y después.",
-	SET_ZONE_GRACE = "Zona: continuar en", SET_ZONE_GRACE_TIP = "Si vuelves en este tiempo, la entrada continúa.",
+	SET_ZONE_GRACE = "Zona: continuar en", SET_ZONE_GRACE_TIP = "Si vuelves en este tiempo, la entrada continúa. El tiempo en campos de batalla y arenas no cuenta.",
 	SET_RUN_GRACE = "Estancia: continuar en", SET_RUN_GRACE_TIP = "Da tiempo a ir a un vendedor. Mientras estés muerto, la entrada siempre sigue abierta. Una estancia reiniciada siempre es una entrada nueva.",
 	SET_MIN_TIME = "Entrada más corta", SET_MIN_VALUE = "Entrada más pequeña", SET_MIN_TIP = "Lo que quede por debajo no se guarda. Los lugares sin botín, nunca.",
 	SET_KEEP = "Entradas con objetos", SET_KEEP_TIP = "Las más antiguas conservan los totales, pero no los objetos. No se puede deshacer.",

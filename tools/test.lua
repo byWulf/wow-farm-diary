@@ -339,6 +339,43 @@ do
 	local a, b = S.Split(e.id, 1) Is("split battle", a.honor + b.honor, 300) local m = S.Merge({ a.id, b.id }) Is("merged battle", m.honor, 300)
 end
 
+-- queueing for battlegrounds while farming: the zone goes on after every match
+do
+	Fresh() G.Go(1449, "Un'Goro Crater") G.Wait(5) G.Loot(12363) G.Wait(20) local id, before = ns.Tracker.cur.id, #Entries()
+	for round = 1, 3 do
+		G.Battle(2997, "Darkspear Islands") G.Wait(300)
+		if round == 2 then -- reload in a match, the whole match longer than any limit
+			G.Wait(2400) Reload() G.Wait(5)
+			Is("zone still open", #ns.Tracker.parked, 1)
+		end
+		G.MatchEnd(1) G.Wait(20)
+		-- (for a moment the map only knows the continent)
+		G.instance, G.zone = nil, { map = 1414, name = "Kalimdor", type = 2 } G.Event("PLAYER_ENTERING_WORLD") G.Wait(3)
+		G.Go(1449, "Un'Goro Crater") G.Wait(60) G.Loot(12363) G.Wait(40)
+		Is("same entry after match " .. round, ns.Tracker.cur.id, id)
+	end
+	Is("only the matches are written", #Entries(), before + 3)
+	Is("no continent", ns.db.places.z1414, nil)
+	Is("matches do not count for the zone", ns.Tracker.cur.active < 500, true)
+	-- paused by hand before the match: still paused
+	ns.Tracker.TogglePause() G.Battle(2997, "Darkspear Islands") G.Wait(5) Is("match not paused", ns.Tracker.paused, false)
+	G.Wait(300) G.MatchEnd(1) G.Go(1449, "Un'Goro Crater") G.Wait(3) Is("paused again", ns.Tracker.paused, true) ns.Tracker.TogglePause()
+	-- dead when the match begins
+	G.dead = true G.Event("PLAYER_DEAD") G.Battle(2997, "Darkspear Islands") G.Wait(3) Is("match while dead", ns.Tracker.cur.kind, "battle")
+	G.dead = false G.Wait(300) G.Go(1449, "Un'Goro Crater") G.Wait(3) Is("back from it", ns.Tracker.cur.id, id)
+	-- an excluded battleground and an arena hold the time as well
+	ns.db.ignoredPlaces.i2997 = true G.Battle(2997, "Darkspear Islands") G.Wait(400) G.Go(1449, "Un'Goro Crater") G.Wait(3) Is("excluded battleground", ns.Tracker.cur.id, id)
+	ns.db.ignoredPlaces.i2997 = nil G.instance = { id = 559, name = "Nagrand Arena", type = "arena" } G.Event("PLAYER_ENTERING_WORLD") G.Wait(400)
+	G.Go(1449, "Un'Goro Crater") G.Wait(3) Is("after an arena", ns.Tracker.cur.id, id)
+	-- back somewhere else: the usual three minutes
+	before = #Entries() G.Battle(2997, "Darkspear Islands") G.Wait(300) G.MatchEnd(1) G.Go(1448, "Felwood") G.Wait(100) Is("not yet", #Entries(), before + 1)
+	G.Wait(120) Is("then written", #Entries(), before + 2) Is("as one visit", ns.Store.Find(id) ~= nil, true)
+	-- a dungeon run too, the match is no part of it
+	G.Enter(329, "Stratholme") G.Wait(5) G.Loot(12363) G.Wait(60) local run = ns.Tracker.cur.id
+	G.Battle(2997, "Darkspear Islands") G.Wait(1500) G.MatchEnd(1) G.Enter(329, "Stratholme") G.Wait(60) G.Loot(12363) G.Wait(2)
+	ns.Tracker.Finish() local e = ns.Store.Find(run) Is("run over a match", e ~= nil, true) Is("run without the match", e.active < 300, true)
+end
+
 -- every cost by itself
 Fresh() G.bags = { { 13446, 5 } } G.Event("BAG_UPDATE_DELAYED") G.Wait(2) Fight(40) G.Loot(12363)
 do

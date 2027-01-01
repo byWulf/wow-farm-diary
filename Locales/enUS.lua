@@ -78,7 +78,7 @@ local L = {
 	SOURCES_FOUND = "Price addons found: %s", SOURCES_NONE = "No price addon found: everything counts at vendor prices. TradeSkillMaster and Auctionator are supported.",
 	SET_VALUE_HINT = "The value is fixed when you loot. Changes here affect the running entry and new ones. Selling later does not count again.",
 	SET_TRACK = "Tracking", SET_TIME = "Gold/h by", SET_TIME_TIP = "Farming runs from the first to the last loot, waiting in between included. Total also has the time before and after.",
-	SET_ZONE_GRACE = "Zone: continue within", SET_ZONE_GRACE_TIP = "Come back within this time and the entry goes on instead of a new one.",
+	SET_ZONE_GRACE = "Zone: continue within", SET_ZONE_GRACE_TIP = "Come back within this time and the entry goes on instead of a new one. Time in battlegrounds and arenas does not count towards it.",
 	SET_RUN_GRACE = "Instance: continue within", SET_RUN_GRACE_TIP = "Leaves time for a trip to a vendor. While you are dead the entry always stays open. A reset instance is always a new entry.",
 	SET_MIN_TIME = "Shortest entry", SET_MIN_VALUE = "Smallest entry", SET_MIN_TIP = "Anything below is not saved. Places without loot never are.",
 	SET_KEEP = "Entries with item list", SET_KEEP_TIP = "Older entries keep all totals, but not the single items. This cannot be undone.",

@@ -7,7 +7,7 @@ Keeps a diary of your farming in WoW Forever, all by itself. Every visit to a zo
 **Tracks by itself**
 
 - A new entry for every zone you farm in and for every dungeon run.
-- Battlegrounds: one entry per match with result, honor, rank points, reputation and kills. The clock runs from the arrival to the end of the match. They do not lower your gold per hour.
+- Battlegrounds: one entry per match with result, honor, rank points, reputation and kills. The clock runs from the arrival to the end of the match. They do not lower your gold per hour. The entry you were taken away from goes on when you are back.
 - The way back to your body, a trip to a vendor, a `/reload` or a disconnect does not tear a run apart. A reset instance is a new run.
 - Honest time: the clock runs from the first to the last loot, in zones and dungeons alike. Waiting for a respawn in between counts, the way there and back does not.
 - Money, loot, quest gold, repair costs, used food, potions and reagents (each listed with its price), kills, deaths, bosses, experience and reputation.

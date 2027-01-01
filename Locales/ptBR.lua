@@ -62,7 +62,7 @@ for key, text in pairs({
 	SOURCES_FOUND = "Addons de preço: %s", SOURCES_NONE = "Nenhum addon de preço: tudo conta a preço de mercador. TradeSkillMaster e Auctionator são compatíveis.",
 	SET_VALUE_HINT = "O valor é fixado ao saquear. Mudanças afetam o registro atual e os novos. Vender depois não conta de novo.",
 	SET_TRACK = "Registro", SET_TIME = "Ouro/h por", SET_TIME_TIP = "Farm vai do primeiro ao último saque, com a espera no meio. Total inclui também o tempo antes e depois.",
-	SET_ZONE_GRACE = "Zona: continuar em até", SET_ZONE_GRACE_TIP = "Volte dentro deste tempo e o registro continua.",
+	SET_ZONE_GRACE = "Zona: continuar em até", SET_ZONE_GRACE_TIP = "Volte dentro deste tempo e o registro continua. O tempo em campos de batalha e arenas não conta.",
 	SET_RUN_GRACE = "Instância: continuar em até", SET_RUN_GRACE_TIP = "Dá tempo de ir a um mercador. Enquanto você estiver morto, o registro sempre continua aberto. Uma instância reiniciada é sempre um novo registro.",
 	SET_MIN_TIME = "Registro mais curto", SET_MIN_VALUE = "Registro mínimo", SET_MIN_TIP = "Abaixo disso nada é salvo. Lugares sem saque nunca são.",
 	SET_KEEP = "Registros com itens", SET_KEEP_TIP = "Os mais antigos mantêm os totais, mas não os itens. Não pode ser desfeito.",

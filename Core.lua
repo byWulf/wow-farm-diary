@@ -75,6 +75,7 @@ frame:SetScript("OnEvent", function(_, event, name)
 	elseif event == "PLAYER_LOGOUT" then
 		if ns.charKey then ns.Tracker.Logout() end
 	elseif ns.charKey then
+		if event == "PLAYER_ENTERING_WORLD" then ns.Tracker.Loaded() end
 		ns.Tracker.Update()
 	end
 end)

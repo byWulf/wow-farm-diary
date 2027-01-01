@@ -2,7 +2,8 @@
 --
 -- A visit begins with the arrival at a place. Leaving it parks the visit; coming back within the
 -- grace period continues it. Only when that period is over (or an instance was reset) is it
--- written into the diary, and only if anything was looted.
+-- written into the diary, and only if anything was looted. That period stands still during a
+-- battleground or arena: the game takes you there and back again.
 local _, ns = ...
 local L = ns.L
 local S, T = ns.Store, {}
@@ -16,6 +17,10 @@ T.cur = nil     -- visit at the current place
 T.parked = {}   -- visits left a short while ago
 T.why = nil     -- why nothing is tracked: "flight", "city", "pvp" (arena), "ignored"
 T.paused = false
+T.match = false -- in a battleground or arena
+
+local BLANK = 10 -- seconds after a loading screen in which the map may only know the continent
+local loaded, inMatch
 
 -- Capitals: nothing is farmed there. (Other places can be excluded in the game.)
 local CITIES = { [1453] = true, [1454] = true, [1455] = true, [1456] = true, [1457] = true, [1458] = true }
@@ -31,6 +36,7 @@ function T.Resolve()
 	name, instanceType, instanceID = ns.Plain(name), ns.Plain(instanceType), ns.Plain(instanceID)
 	difficulty, difficultyName = ns.Plain(difficulty), ns.Plain(difficultyName)
 	if not instanceType then return nil end
+	inMatch = instanceType == "pvp" or instanceType == "arena"
 	if instanceType == "arena" then return false, "pvp" end
 	local place
 	if instanceType == "pvp" then
@@ -54,6 +60,7 @@ function T.Resolve()
 			map, info = info.parentMapID, C_Map.GetMapInfo(info.parentMapID)
 		end
 		if not info then return nil end
+		if info.mapType and info.mapType < 3 and loaded and GetTime() - loaded < BLANK then return nil end
 		if CITIES[map] then return false, "city" end
 		place = { kind = "zone", key = "z" .. map, name = info.name }
 	end
@@ -255,7 +262,7 @@ local function IsDead() return ns.Plain(UnitIsDeadOrGhost("player")) and true or
 -- way back takes. Alive again elsewhere (spirit healer), it still has the grace period of a zone:
 -- `free` is when that began, the clock stands from then on. Returns true to keep the visit.
 local function Holds(v, place, now)
-	if v.kind == "battle" then return false end
+	if v.kind == "battle" or T.match then return false end
 	local dead = IsDead()
 	if not v.died and not dead then return false end
 	v.died, v.out = true, true
@@ -279,6 +286,7 @@ end
 function T.Update(earned)
 	local place, why = T.Resolve()
 	if place == nil then return end
+	T.match = inMatch
 	local old = T.cur
 	local now = time()
 	-- (from a finished match straight into the next one on the same battleground)
@@ -305,8 +313,8 @@ function T.Update(earned)
 		local arrived = since and place and place.key == old.freeKey and since or now
 		T.cur = nil
 		old.died, old.out, old.free, old.freeKey = nil, nil, nil, nil
-		-- (paused by hand, then a flight within the zone: still paused after the landing)
-		old.held = T.paused and why == "flight" or nil
+		-- (paused by hand, then a flight within the zone or a match: still paused afterwards)
+		old.held = T.paused and (why == "flight" or T.match) or nil
 		-- (there is no way back into a battleground)
 		if old.kind == "battle" then Close(old) else Park(old, since) end
 		since = arrived
@@ -332,7 +340,9 @@ function T.Update(earned)
 			end
 		end
 		if back and back.held then T.paused = true end
-		for _, v in ipairs(T.parked) do v.held = nil end
+		if not T.match then
+			for _, v in ipairs(T.parked) do v.held = nil end
+		end
 		T.cur = back or New(place)
 		T.cur.held = nil
 		if back then since = now end
@@ -493,7 +503,11 @@ function T.InstanceReset(name)
 	Save()
 end
 
+-- A loading screen is over
+function T.Loaded() loaded = GetTime() end
+
 function T.Load()
+	T.Loaded()
 	local live = ns.db.live[ns.charKey] or {}
 	ns.db.live[ns.charKey] = live
 	local now = time()
@@ -544,6 +558,9 @@ function T.Tick()
 		local group = IsInGroup() and GetNumGroupMembers() or 1
 		if group > v.grp then v.grp = group end
 	end
-	for _, parked in ipairs(T.parked) do parked.away = parked.away + passed end
+	for _, parked in ipairs(T.parked) do
+		-- (`left` is what counts after a relog, so it moves along with the match)
+		if T.match then parked.left = parked.left + passed else parked.away = parked.away + passed end
+	end
 	CloseParked(function(parked) return parked.away > Grace(parked) end)
 end
