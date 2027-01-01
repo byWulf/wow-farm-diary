@@ -11,23 +11,36 @@ local frame
 -- Costs have a minus only if they are subtracted (setting deductCosts)
 local function Cost(copper) return ns.db.settings.deductCosts and -copper or copper end
 
+-- Gold, or what a battleground is about: honor
+local function PerHour(v, value) return L.PER_HOUR:format(ns.Round(value * 3600 / math.max(S.Time(v), 60))) end
+local function Headline(v)
+	if v.kind == "battle" then return ns.Group(v.honor) .. " " .. L.HONOR, PerHour(v, v.honor) end
+	-- (a rate from a few seconds says nothing)
+	return S.Time(v) >= 30 and ns.MoneyShort(S.Rate(v)) .. "|cff999999/" .. L.HOUR .. "|r" or "|cff999999...|r", ns.MoneyShort(S.Net(v))
+end
+local function NoGold(v) return v.kind == "battle" and v.coin + v.loot == 0 end
+
 -- Optional lines under the main numbers: key, title, text (nil hides the line) and another title
 B.LINES = {
 	{ "average", L.BAR_AVERAGE, function(v)
+		if v.kind == "battle" then return nil end
 		local average, _, count = S.Average(S.GroupKey(v))
 		if count == 0 then return L.FIRST_TIME end
 		local delta = S.Time(v) >= 60 and ns.Delta(S.Rate(v), average) or ""
 		return ns.MoneyShort(average) .. (delta ~= "" and "  " .. delta or "")
 	end },
-	{ "loot", L.BAR_SPLIT, function(v) return ns.MoneyShort(v.coin) .. " + " .. ns.MoneyShort(v.loot) end },
+	{ "loot", L.BAR_SPLIT, function(v) return not NoGold(v) and ns.MoneyShort(v.coin) .. " + " .. ns.MoneyShort(v.loot) or nil end },
 	{ "costs", L.COSTS, function(v) return v.repair + v.use > 0 and ns.MoneyShort(Cost(v.repair + v.use)) or nil end },
-	{ "vendor", L.BAR_VENDOR, function(v) return ns.MoneyShort(v.coin + v.vendor) end },
+	{ "vendor", L.BAR_VENDOR, function(v) return not NoGold(v) and ns.MoneyShort(v.coin + v.vendor) or nil end },
 	{ "kills", L.KILLS, function(v)
 		if v.kills == 0 then return nil end
 		return v.kills .. "  |cff999999" .. L.PER_HOUR:format(ns.Round(v.kills * 3600 / math.max(S.Time(v), 60))) .. "|r"
 	end },
 	{ "xp", L.XP_HOUR, function(v)
 		return v.xp > 0 and ns.Group(ns.Round(v.xp * 3600 / math.max(S.Time(v), 60))) or nil
+	end },
+	{ "rank", L.RANK_POINTS, function(v)
+		return (v.rank or 0) > 0 and ns.Group(v.rank) .. "  |cff999999" .. PerHour(v, v.rank) .. "|r" or nil
 	end },
 	{ "rep", L.REP, function(v)
 		local faction, amount, others = S.TopRep(S.Rep(v))
@@ -37,7 +50,7 @@ B.LINES = {
 	end },
 	{ "limit", L.BAR_LIMIT, function(v)
 		local count, wait = S.Locks()
-		if count == 0 and v.kind ~= "run" then return nil end
+		if count == 0 and v.kind ~= "run" or v.kind == "battle" then return nil end
 		return count .. "/" .. S.HOUR_LIMIT .. (wait and "  |cffff6b6b" .. ns.Duration(wait) .. "|r" or "")
 	end },
 	{ "goal", L.GOAL, function()
@@ -107,7 +120,16 @@ local function Part(rep, faction)
 	return sum
 end
 local function Details(v)
-	local lines = { { L.COIN, ns.Money(v.coin) }, { L.LOOT, ns.Money(v.loot) } }
+	local lines = {}
+	if v.kind == "battle" then
+		if v.over then lines[1] = { L.RESULT, ns.UI.Result(v) } end
+		lines[#lines + 1] = { L.HONOR, ns.Group(v.honor) }
+		lines[#lines + 1] = { L.RANK_POINTS, ns.Group(v.rank) }
+	end
+	if not NoGold(v) then
+		lines[#lines + 1] = { L.COIN, ns.Money(v.coin) }
+		lines[#lines + 1] = { L.LOOT, ns.Money(v.loot) }
+	end
 	if v.quest > 0 then lines[#lines + 1] = { L.QUESTS, ns.Money(v.quest) } end
 	lines[#lines + 1] = { L.TIME_ACTIVE, ns.Duration(T.cur == v and T.LiveActive(v) or v.active) }
 	lines[#lines + 1] = { L.TIME_TOTAL, ns.Duration(v.total) }
@@ -314,12 +336,12 @@ function B.Update()
 
 	local compact, buttons = settings.compact, frame.buttons
 	local seconds = v and S.Time(v) or 0
-	-- (a rate from a few seconds says nothing)
-	local rate = not v and "" or (seconds >= 30 and ns.MoneyShort(S.Rate(v)) .. "|cff999999/" .. L.HOUR .. "|r" or "|cff999999...|r")
+	local rate, net = "", ""
+	if v then rate, net = Headline(v) end
 	frame.rate:SetShown(not compact)
 	frame.net:SetShown(not compact)
 	frame.rate:SetText(rate)
-	frame.net:SetText(v and ns.MoneyShort(S.Net(v)) or "")
+	frame.net:SetText(net)
 	frame.time:SetText(compact and rate or (v and (T.paused and L.PAUSED .. "  " or "") .. ns.Clock(seconds) or ""))
 	for _, name in ipairs({ "pause", "diary", "details" }) do buttons[name]:SetShown(not compact) end
 	buttons.menu:ClearAllPoints()
@@ -397,7 +419,7 @@ end
 local object
 function B.UpdateBroker(v)
 	if not object then return end
-	local text = v and S.Time(v) >= 30 and ns.MoneyShort(S.Rate(v)) .. "/" .. L.HOUR or "-"
+	local text = v and (v.kind == "battle" and Headline(v) or S.Time(v) >= 30 and ns.MoneyShort(S.Rate(v)) .. "/" .. L.HOUR) or "-"
 	if text ~= object.text then object.text = text end
 end
 
@@ -412,7 +434,7 @@ function B.StartBroker()
 		OnTooltipShow = function(tip)
 			tip:AddLine("Farm Diary", 1, 1, 1)
 			local v = T.View()
-			if v then tip:AddLine(S.Name(v) .. ": " .. ns.MoneyShort(S.Net(v)) .. ", " .. ns.Duration(S.Time(v))) end
+			if v then tip:AddLine(S.Name(v) .. ": " .. (v.kind == "battle" and Headline(v) or ns.MoneyShort(S.Net(v))) .. ", " .. ns.Duration(S.Time(v))) end
 			tip:AddLine(L.MINIMAP_LEFT, 0.5, 0.75, 0.6)
 			tip:AddLine(L.MINIMAP_RIGHT, 0.5, 0.75, 0.6)
 		end,

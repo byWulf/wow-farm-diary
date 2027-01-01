@@ -1,7 +1,8 @@
 -- Farm Diary: the diary itself. Saved entries, their compact log, and everything calculated
 -- from them.
 --
--- An entry is one visit to a zone (kind "zone") or one run of an instance (kind "run"):
+-- An entry is one visit to a zone (kind "zone"), one run of an instance (kind "run") or one match
+-- in a battleground (kind "battle"):
 --   key, char, level, start, stop      where, who, when (stop = last moment there)
 --   total, active                      seconds spent there / seconds that count
 --   coin, loot, vendor, quest          copper: looted money, value of the items, the same items
@@ -9,6 +10,8 @@
 --   repair, use                        copper: costs
 --   used                               what was used up: item -> { count, value }
 --   xp, kills, deaths, bosses, grp, label, note
+--   honor, rank, result                battlegrounds: honor, rank points, "won" / "lost" / "draw"
+--                                      (nil: left before the end)
 --   rep, irep, paid, give, wait, rp    reputation, see Reputation.lua
 --   log                                packed: what was looted in every 5 minutes
 local _, ns = ...
@@ -307,6 +310,9 @@ function S.Absorb(a, b)
 		for id, item in pairs(slice.i) do S.AddItem(target, id, item[1], item[2], item[3]) end
 	end
 	for _, field in ipairs(SUMS) do a[field] = (a[field] or 0) + (b[field] or 0) end
+	for _, field in ipairs({ "honor", "rank" }) do
+		if a[field] or b[field] then a[field] = (a[field] or 0) + (b[field] or 0) end
+	end
 	if (a.rp or false) ~= (b.rp or false) then
 		-- only one of them knows its turn-in items: look at the whole again
 		for _, e in ipairs({ a, b }) do e.rp, e.irep, e.give, e.wait = nil, nil, nil, nil end
@@ -407,6 +413,12 @@ function S.Split(id, at)
 		parts[1][field] = ns.Round((e[field] or 0) * share)
 		parts[2][field] = (e[field] or 0) - parts[1][field]
 	end
+	for _, field in ipairs({ "honor", "rank" }) do
+		if e[field] then
+			parts[1][field] = ns.Round(e[field] * share)
+			parts[2][field] = e[field] - parts[1][field]
+		end
+	end
 	-- used items stay whole, so their value is only as close to the share as the pieces allow
 	local used, rest = S.Used(e)
 	parts[1].use = ns.Round(rest * share)
@@ -502,16 +514,31 @@ function S.Query(filter)
 	return list
 end
 
--- Sums of a list of entries. The rate is all gold by all time, so long visits count more.
+-- Sums of a list of entries. The rate is all gold by all time, so long visits count more. Nobody
+-- goes to a battleground for gold, so those do not lower the rate.
 function S.Sum(list)
+	local net, time = 0, 0
 	local sum = { count = #list, net = 0, income = 0, costs = 0, time = 0, coin = 0, loot = 0, quest = 0, xp = 0, cats = {} }
 	for _, e in ipairs(list) do
 		sum.net, sum.income = sum.net + S.Net(e), sum.income + S.Income(e)
 		sum.costs, sum.time = sum.costs + S.Costs(e), sum.time + S.Time(e)
 		sum.coin, sum.loot, sum.xp = sum.coin + e.coin, sum.loot + e.loot, sum.xp + e.xp
 		if ns.db.settings.countQuests then sum.quest = sum.quest + e.quest end
+		if e.kind ~= "battle" then net, time = net + S.Net(e), time + S.Time(e) end
 	end
-	sum.rate = sum.time > 0 and sum.net * 3600 / sum.time or 0
+	sum.rate = time > 0 and net * 3600 / time or 0
+	return sum
+end
+
+-- Battlegrounds of a list: count, won, honor, rank, time
+function S.Battles(list)
+	local sum = { count = 0, won = 0, honor = 0, rank = 0, time = 0 }
+	for _, e in ipairs(list) do
+		if e.kind == "battle" then
+			sum.count, sum.won = sum.count + 1, sum.won + (e.result == "won" and 1 or 0)
+			sum.honor, sum.rank, sum.time = sum.honor + e.honor, sum.rank + e.rank, sum.time + S.Time(e)
+		end
+	end
 	return sum
 end
 
@@ -552,7 +579,7 @@ function S.Places(list, faction)
 end
 
 -- Shortest time that can set a record
-S.MIN_RECORD = { zone = 600, run = 180 }
+S.MIN_RECORD = { zone = 600, run = 180, battle = 180 }
 
 -- Average and best rate of a place: rate, best, count
 function S.Average(key)
@@ -611,7 +638,7 @@ function S.Days(list, count)
 	end
 	for _, e in ipairs(list) do
 		local row = byDay[ns.DayStart(e.start)]
-		if row then row.net, row.time = row.net + S.Net(e), row.time + S.Time(e) end
+		if row then row.net, row.time = row.net + S.Net(e), row.time + (e.kind ~= "battle" and S.Time(e) or 0) end
 	end
 	return days
 end
@@ -628,7 +655,7 @@ function S.Tips(opts)
 	for _, e in ipairs(ns.db.entries) do
 		local fits = (not opts.solo or (e.grp or 1) <= 1) and (not opts.group or (e.grp or 1) > 1)
 			and (not opts.char or e.char == opts.char) and (not opts.kind or e.kind == opts.kind)
-			and not ns.db.ignoredPlaces[e.key]
+			and not ns.db.ignoredPlaces[e.key] and (opts.faction or e.kind ~= "battle")
 		if fits and opts.daytime then
 			local distance = math.abs(date("*t", e.start).hour - hour)
 			fits = min(distance, 24 - distance) <= 2
@@ -732,7 +759,7 @@ function S.CSV(list)
 	end
 	local lines = { table.concat({ "id", "start", "end", "kind", "place", "label", "character", "level", "group", "active_s", "total_s",
 		"coin_g", "loot_g", "loot_vendor_g", "quest_g", "repair_g", "consumables_g", "net_g", "gold_per_hour", "xp", "kills", "deaths", "note",
-		"rep_faction", "rep", "rep_per_hour", "rep_all" }, sep) }
+		"rep_faction", "rep", "rep_per_hour", "rep_all", "result", "honor", "rank_points" }, sep) }
 	for _, e in ipairs(list) do
 		local reps, rep = {}, S.Rep(e)
 		local faction, amount = S.TopRep(rep)
@@ -742,6 +769,7 @@ function S.CSV(list)
 			e.level or "", e.grp or 1, e.active, e.total, Gold(e.coin), Gold(e.loot), Gold(e.vendor), Gold(e.quest), Gold(e.repair),
 			Gold(e.use), Gold(S.Net(e)), Gold(S.Rate(e)), e.xp, e.kills, e.deaths, Text(e.note),
 			Text(faction), ns.Round(amount or 0), S.Time(e) > 0 and ns.Round((amount or 0) * 3600 / S.Time(e)) or 0, Text(table.concat(reps, ", ")),
+			e.result or "", e.honor or 0, e.rank or 0,
 		}, sep)
 	end
 	return table.concat(lines, "\n")

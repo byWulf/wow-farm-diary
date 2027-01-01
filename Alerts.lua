@@ -69,8 +69,17 @@ local function RepPart(e)
 	return ", " .. ns.Gain(amount) .. " " .. faction .. (others > 0 and " (" .. L.REP_MORE:format(others) .. ")" or "")
 end
 
+-- "won in 14m, +320 honor, +100 rank points"
+local function Battle(e)
+	local text = L.BATTLE_IN:format(L[(e.result or "left_early"):upper()], ns.Duration(S.Time(e)))
+	if e.honor > 0 then text = text .. ", " .. ns.Gain(e.honor) .. " " .. L.HONOR end
+	if e.rank > 0 then text = text .. ", " .. ns.Gain(e.rank) .. " " .. L.RANK_POINTS end
+	return text
+end
+
 local function Tell(e, average, count)
 	if not ns.db.settings.chat then return end
+	if e.kind == "battle" then return ns.Print(S.Name(e) .. ": " .. Battle(e) .. RepPart(e)) end
 	local rate = S.Rate(e)
 	local delta = count >= 2 and ns.Delta(rate, average) or ""
 	ns.Print(L.SAVED:format(S.Name(e), ns.Money(S.Net(e)), ns.Duration(S.Time(e)), ns.MoneyShort(rate)) .. (delta ~= "" and " (" .. delta .. ")" or "") .. RepPart(e))
@@ -88,7 +97,7 @@ function A.Saved(e, average, best, count, told)
 	local settings = ns.db.settings
 	local rate = S.Rate(e)
 	if not told then Tell(e, average, count) end
-	if settings.records and count >= 3 and rate > best and S.Time(e) >= S.MIN_RECORD[e.kind] then
+	if settings.records and e.kind ~= "battle" and count >= 3 and rate > best and S.Time(e) >= S.MIN_RECORD[e.kind] then
 		A.Toast("Interface\\Icons\\INV_Misc_Coin_02", L.RECORD, L.RECORD_TEXT:format(S.Name(e), ns.MoneyShort(rate)),
 			Sound("UI_EPICLOOT_TOAST", 31578))
 	end
@@ -129,7 +138,7 @@ end
 A.CHANNELS = { { "/p ", "PARTY" }, { "/ra ", "RAID" }, { "/g ", "GUILD" }, { "/s ", "SAY" } }
 
 function A.Summary(e)
-	local text = L.SHARE:format(S.Name(e), ns.Duration(S.Time(e)), ns.MoneyPlain(S.Net(e)), ns.MoneyPlain(S.Rate(e)))
+	local text = e.kind == "battle" and S.Name(e) .. ": " .. Battle(e) or L.SHARE:format(S.Name(e), ns.Duration(S.Time(e)), ns.MoneyPlain(S.Net(e)), ns.MoneyPlain(S.Rate(e)))
 	if e.kills > 0 then text = text .. ", " .. L.SHARE_KILLS:format(e.kills) end
 	text = text .. RepPart(e)
 	local best = S.Items(e)[1]

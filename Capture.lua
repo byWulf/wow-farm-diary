@@ -66,7 +66,10 @@ end
 -- Before a visit is closed nothing may be left open
 function C.Settle(visit) if #pending > 0 then Retry(true, visit) end end
 
-function C.Tick() if #pending > 0 then Retry(false) end end
+function C.Tick()
+	if #pending > 0 then Retry(false) end
+	C.Match()
+end
 
 -- After a change of price settings: value the loot of the running visit again
 function C.Revalue()
@@ -407,6 +410,56 @@ local function OnXP()
 	xp, xpMax, level = now, nowMax, nowLevel
 end
 
+-- Battlegrounds: honor and rank points are what you have now minus what you had on arrival
+local HONOR, RANK_FACTION = 1792, 2800
+
+local function Honor()
+	local info = C_CurrencyInfo and ns.Call(C_CurrencyInfo.GetCurrencyInfo, HONOR)
+	return info and Plain(info.quantity)
+end
+
+local function RankPoints()
+	local info = C_MajorFactions and ns.Call(C_MajorFactions.GetMajorFactionProgressionInfo, RANK_FACTION)
+	local rank, points = info and Plain(info.renownLevel), info and Plain(info.renownReputationEarned)
+	local below = rank and points and ns.Call(C_MajorFactions.GetTotalReputationForRenownLevel, RANK_FACTION, rank)
+	return below and below + points
+end
+
+local function MatchOver(winner)
+	winner = Plain(winner)
+	local own = Plain(GetBattlefieldArenaFaction())
+	if not winner or not own then return T.MatchOver(nil) end
+	T.MatchOver(winner == own and "won" or ((winner == 0 or winner == 1) and "lost" or "draw"))
+	-- the scoreboard knows all kills you had a share in
+	local score = ns.Call(C_PvP.GetScoreInfoByPlayerGuid, UnitGUID("player"))
+	local kills = score and Plain(score.honorableKills)
+	if kills and T.cur and not T.paused then T.cur.kills = kills end
+end
+
+function C.Match()
+	local v = T.cur
+	if not v or v.kind ~= "battle" then return end
+	local honor, rank = Honor(), RankPoints()
+	if honor then
+		v.honorFrom = v.honorFrom or honor
+		v.honor = math.max(honor - v.honorFrom, 0)
+	end
+	if rank then
+		v.rankFrom = v.rankFrom or rank
+		v.rank = math.max(rank - v.rankFrom, 0)
+	end
+end
+
+local rankName -- the game treats rank points as a faction, but they are no reputation
+local function IsRank(faction)
+	if not rankName then
+		local data = C_Reputation and ns.Call(C_Reputation.GetFactionDataByID, RANK_FACTION)
+			or C_MajorFactions and ns.Call(C_MajorFactions.GetMajorFactionData, RANK_FACTION)
+		rankName = data and Plain(data.name)
+	end
+	return faction == rankName
+end
+
 local repUp, repDown
 local function OnReputation(text)
 	text = Plain(text)
@@ -419,7 +472,7 @@ local function OnReputation(text)
 		sign = -1
 	end
 	amount = tonumber(amount)
-	if faction and amount then ns.Rep.Gained(faction, amount * sign) end
+	if faction and amount and not IsRank(faction) then ns.Rep.Gained(faction, amount * sign) end
 end
 
 local function OnKill(_, target)
@@ -481,6 +534,7 @@ local handlers = {
 	CHAT_MSG_COMBAT_FACTION_CHANGE = OnReputation,
 	PARTY_KILL = OnKill,
 	ENCOUNTER_END = OnBoss,
+	PVP_MATCH_COMPLETE = MatchOver,
 	CHAT_MSG_SYSTEM = OnSystem,
 	PLAYER_DEAD = function()
 		if T.cur then T.cur.died = true end

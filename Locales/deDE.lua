@@ -20,7 +20,7 @@ for key, text in pairs({
 
 	BAR_AVERAGE = "Dein Schnitt hier", BAR_SPLIT = "Geld + Beute", BAR_VENDOR = "Zu Händlerpreisen", BAR_LIMIT = "Inis diese Stunde",
 	XP_HOUR = "EP/h", REP_HOUR = "Ruf/h", FIRST_TIME = "zum ersten Mal hier", PAUSED = "Pause",
-	WHY_FLIGHT = "Im Flug", WHY_CITY = "In der Stadt", WHY_PVP = "Spieler gegen Spieler", WHY_IGNORED = "Ignorierter Ort", WHY_UNKNOWN = "Warte ...",
+	WHY_FLIGHT = "Im Flug", WHY_CITY = "In der Stadt", WHY_PVP = "Arena", WHY_IGNORED = "Ignorierter Ort", WHY_UNKNOWN = "Warte ...",
 	PAUSE = "Pausieren", RESUME = "Fortsetzen", FINISH = "Eintrag jetzt abschließen", DISCARD = "Verwerfen", DISCARD_ASK = "Den laufenden Eintrag ohne Speichern verwerfen?",
 	SET_LABEL = "Eintrag benennen", SHARE_MENU = "Teilen", IGNORE_PLACE = "Diesen Ort nie aufzeichnen", BAR_SHOW = "Anzeigen",
 	BAR_COMPACT = "Nur eine Zeile", BAR_LOCK = "Position sperren", BAR_AUTOHIDE = "Ausblenden, wo nichts aufgezeichnet wird", OPEN_DIARY = "Tagebuch öffnen",
@@ -83,6 +83,10 @@ for key, text in pairs({
 	OWN_PRICES_EMPTY = "Keine. Rechtsklick auf Beute im Verlauf legt einen Preis fest oder ignoriert sie.", OWN_PRICES_HELP = "Klick: ändern. Rechtsklick: entfernen.",
 	IGNORED_PLACES = "Nicht aufgezeichnete Orte", IGNORED_PLACES_EMPTY = "Keine. Städte werden nie aufgezeichnet.", IGNORED_PLACES_HELP = "Klick: wieder aufzeichnen",
 	DELETE_ALL = "Alle Einträge löschen", DELETE_ALL_ASK = "Wirklich das ganze Tagebuch löschen?", DELETE_ALL_WORD = "löschen", DELETE_ALL_HINT = "Zum Bestätigen \"%s\" eingeben. Nicht umkehrbar.",
+
+	-- battlegrounds
+	BATTLES = "Schlachtfelder", RESULT = "Ergebnis", WON = "Sieg", LOST = "Niederlage", DRAW = "Unentschieden", LEFT_EARLY = "Verlassen", HONOR = "Ehre", RANK_POINTS = "Rangpunkte", BATTLE_IN = "%s in %s",
+	BATTLE_TEXT = "%d von %d gewonnen, %s Ehre/h, %s Rangpunkte/h", TREND_HONOR = "Ehre/h der letzten Spiele", BY_DAYTIME_HONOR = "Ehre/h nach Uhrzeit", CARD_BATTLES = "%d PvP",
 
 	-- reputation
 	REP = "Ruf", REP_MORE = "+%d", REP_DIRECT = "Gegner und Quests",

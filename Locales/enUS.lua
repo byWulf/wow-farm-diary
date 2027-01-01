@@ -22,7 +22,7 @@ local L = {
 	-- small window
 	BAR_AVERAGE = "Your average here", BAR_SPLIT = "Money + loot", BAR_VENDOR = "At vendor prices", BAR_LIMIT = "Dungeons this hour",
 	XP_HOUR = "XP/h", REP_HOUR = "Reputation/h", FIRST_TIME = "first time here", PAUSED = "paused",
-	WHY_FLIGHT = "On a flight path", WHY_CITY = "In a city", WHY_PVP = "Player versus player", WHY_IGNORED = "Ignored place", WHY_UNKNOWN = "Waiting...",
+	WHY_FLIGHT = "On a flight path", WHY_CITY = "In a city", WHY_PVP = "Arena", WHY_IGNORED = "Ignored place", WHY_UNKNOWN = "Waiting...",
 	PAUSE = "Pause", RESUME = "Resume", FINISH = "Finish entry now", DISCARD = "Discard", DISCARD_ASK = "Discard the running entry without saving it?",
 	SET_LABEL = "Name this entry", SHARE_MENU = "Share", IGNORE_PLACE = "Never track this place", BAR_SHOW = "Show",
 	BAR_COMPACT = "One line only", BAR_LOCK = "Lock position", BAR_AUTOHIDE = "Hide where nothing is tracked", OPEN_DIARY = "Open diary",
@@ -90,6 +90,10 @@ local L = {
 	OWN_PRICES_EMPTY = "None. Right-click loot in the history to set a price or ignore an item.", OWN_PRICES_HELP = "Click: change. Right-click: remove.",
 	IGNORED_PLACES = "Places not tracked", IGNORED_PLACES_EMPTY = "None. Cities are never tracked.", IGNORED_PLACES_HELP = "Click: track again",
 	DELETE_ALL = "Delete all entries", DELETE_ALL_ASK = "Really delete the whole diary?", DELETE_ALL_WORD = "delete", DELETE_ALL_HINT = "Type \"%s\" to confirm. This cannot be undone.",
+
+	-- battlegrounds
+	BATTLES = "Battlegrounds", RESULT = "Result", WON = "Victory", LOST = "Defeat", DRAW = "Draw", LEFT_EARLY = "Left early", HONOR = "Honor", RANK_POINTS = "Rank points", BATTLE_IN = "%s in %s",
+	BATTLE_TEXT = "%d of %d won, %s honor/h, %s rank points/h", TREND_HONOR = "Honor/h of the latest matches", BY_DAYTIME_HONOR = "Honor/h by time of day", CARD_BATTLES = "%d PvP",
 
 	-- reputation
 	REP = "Reputation", REP_MORE = "+%d", REP_DIRECT = "Kills and quests",

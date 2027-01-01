@@ -12,7 +12,7 @@ UI.AddTab("TAB_PLACES", function(page)
 	period:SetPoint("TOPLEFT", 0, 0)
 	char = UI.CharDropdown(page, 170)
 	char:SetPoint("LEFT", period, "RIGHT", 6, 0)
-	kind = W.Dropdown(page, 130, function() return { { false, L.ALL_KINDS }, { "zone", L.ZONES }, { "run", L.RUNS } } end,
+	kind = W.Dropdown(page, 130, UI.KindOptions,
 		function() return onlyRuns end, function(value) onlyRuns = value UI.Refresh() end)
 	kind:SetPoint("LEFT", char, "RIGHT", 6, 0)
 	factions = W.Dropdown(page, 190, function() return UI.FactionOptions(L.ALL_FACTIONS) end, function() return faction end, function(value)
@@ -22,11 +22,13 @@ UI.AddTab("TAB_PLACES", function(page)
 	end)
 	factions:SetPoint("LEFT", kind, "RIGHT", 6, 0)
 
+	-- (gold per hour says nothing about a battleground)
+	local function Gold(row, rate) return row.kind == "battle" and "|cff777777-|r" or ns.MoneyShort(rate) end
 	local function Columns(name, rate, best, count, time, net)
 		return {
 			{ name, "LEFT", function(row) return row.name end, L.PLACE, "name" },
-			{ rate, "RIGHT", function(row) return ns.MoneyShort(row.rate) end, L.GOLD_HOUR, "rate" },
-			{ best, "RIGHT", function(row) return ns.MoneyShort(row.best) end, L.BEST, "best" },
+			{ rate, "RIGHT", function(row) return Gold(row, row.rate) end, L.GOLD_HOUR, "rate" },
+			{ best, "RIGHT", function(row) return Gold(row, row.best) end, L.BEST, "best" },
 			{ count, "RIGHT", function(row) return row.count end, L.VISITS, "count" },
 			{ time, "RIGHT", function(row) return ns.Duration(row.time) end, L.TIME, "time" },
 			{ net, "RIGHT", function(row) return ns.MoneyShort(row.net) end, L.EARNED, "net" },
@@ -139,12 +141,17 @@ end, function()
 	side.body:SetShown(place ~= nil)
 	if not place then return end
 	side.name:SetText(place.name)
-	side.text:SetText(L.PLACE_TEXT:format(place.count, ns.MoneyShort(place.rate), ns.Ago(place.last)))
-	-- with a faction chosen the charts are about its reputation
-	local function Value(e) return faction and (S.Rep(e)[faction] or 0) or S.Net(e) end
-	local function Show(rate) return faction and ns.Group(ns.Round(rate)) or ns.MoneyShort(rate) end
-	side.trendTitle:SetText(faction and L.TREND_REP or L.TREND)
-	side.daytimeTitle:SetText(faction and L.BY_DAYTIME_REP or L.BY_DAYTIME)
+	local battles = place.kind == "battle" and S.Battles(place.entries)
+	side.text:SetText(battles and UI.BattleText(battles) or L.PLACE_TEXT:format(place.count, ns.MoneyShort(place.rate), ns.Ago(place.last)))
+	local honor = battles and not faction
+	-- with a faction chosen the charts are about its reputation, those of a battleground about honor
+	local function Value(e)
+		if faction then return S.Rep(e)[faction] or 0 end
+		return honor and e.honor or S.Net(e)
+	end
+	local function Show(rate) return (faction or honor) and ns.Group(ns.Round(rate)) or ns.MoneyShort(rate) end
+	side.trendTitle:SetText(faction and L.TREND_REP or (honor and L.TREND_HONOR or L.TREND))
+	side.daytimeTitle:SetText(faction and L.BY_DAYTIME_REP or (honor and L.BY_DAYTIME_HONOR or L.BY_DAYTIME))
 
 	-- the latest 25 visits, oldest on the left
 	local bars = {}
@@ -155,11 +162,11 @@ end, function()
 			bars[#bars + 1] = { rate, date(L.DATE_DAY, e.start), function(tip)
 				tip:SetText(UI.Date(e.start), 1, 1, 1)
 				tip:AddLine(Show(rate) .. "/" .. L.HOUR, 1, 1, 1)
-				tip:AddLine(ns.Money(S.Net(e)) .. ", " .. ns.Duration(S.Time(e)), 0.7, 0.7, 0.7)
+				tip:AddLine((battles and UI.Result(e) or ns.Money(S.Net(e))) .. ", " .. ns.Duration(S.Time(e)), 0.7, 0.7, 0.7)
 			end }
 		end
 	end
-	side.trend:Set(bars, faction and place.repRate or place.rate)
+	side.trend:Set(bars, faction and place.repRate or (honor and battles.honor * 3600 / math.max(battles.time, 60) or place.rate))
 	local blocks = {}
 	for index, block in ipairs(S.Daytime(place.entries, Value)) do
 		local from = (index - 1) * 3

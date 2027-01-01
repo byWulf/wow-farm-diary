@@ -14,7 +14,7 @@ local OFFLINE_GAP = 1800 -- logged out longer than this: the visit is over
 
 T.cur = nil     -- visit at the current place
 T.parked = {}   -- visits left a short while ago
-T.why = nil     -- why nothing is tracked: "flight", "city", "pvp", "ignored"
+T.why = nil     -- why nothing is tracked: "flight", "city", "pvp" (arena), "ignored"
 T.paused = false
 
 -- Capitals: nothing is farmed there. (Other places can be excluded in the game.)
@@ -31,9 +31,12 @@ function T.Resolve()
 	name, instanceType, instanceID = ns.Plain(name), ns.Plain(instanceType), ns.Plain(instanceID)
 	difficulty, difficultyName = ns.Plain(difficulty), ns.Plain(difficultyName)
 	if not instanceType then return nil end
-	if instanceType == "pvp" or instanceType == "arena" then return false, "pvp" end
+	if instanceType == "arena" then return false, "pvp" end
 	local place
-	if instanceType == "party" or instanceType == "raid" or instanceType == "scenario" then
+	if instanceType == "pvp" then
+		if not instanceID or not name then return nil end
+		place = { kind = "battle", key = "i" .. instanceID, name = name, inst = instanceID }
+	elseif instanceType == "party" or instanceType == "raid" or instanceType == "scenario" then
 		if not instanceID or not name then return nil end
 		place = { kind = "run", key = "i" .. instanceID, name = name, inst = instanceID, limited = instanceType == "party", raid = instanceType == "raid" or nil }
 		-- (1 is the normal difficulty of dungeons, 0 means there are none)
@@ -62,10 +65,14 @@ end
 ---------------------------------------------------------------------------
 -- Time. It runs from the first loot to the last one, without any pause in between: waiting for a
 -- respawn is part of farming. Only the time before and after is cut off (unless the settings want
--- it), as are pauses by hand and time spent elsewhere.
+-- it), as are pauses by hand and time spent elsewhere. In a battleground it runs from the arrival
+-- to the end of the match.
 ---------------------------------------------------------------------------
 
-local function Counts(v) return v.began or ns.db.settings.travel end
+local function Counts(v)
+	if v.over then return false end
+	return v.began or ns.db.settings.travel
+end
 
 local function AddActive(v, now, seconds)
 	if seconds <= 0 then return end
@@ -115,7 +122,7 @@ end
 
 local function Crop(v)
 	Uncrop(v)
-	if ns.db.settings.travel then return end
+	if ns.db.settings.travel or v.kind == "battle" then return end
 	local tail = v.active - (v.farmed or 0)
 	if tail <= 0 then return end
 	v.active, v.cut = v.farmed or 0, {}
@@ -140,16 +147,21 @@ end
 ---------------------------------------------------------------------------
 
 local function New(place)
-	local now = time()
+	local now, battle = time(), place.kind == "battle"
 	return {
 		id = S.NextID(), kind = place.kind, key = place.key, inst = place.inst, raid = place.raid,
 		char = ns.charKey, level = UnitLevel("player"), start = now, stop = now, seen = now, last = now,
 		total = 0, active = 0, coin = 0, loot = 0, vendor = 0, quest = 0, repair = 0, use = 0,
 		xp = 0, kills = 0, deaths = 0, rep = {}, bosses = {}, grp = 1, b = {},
+		began = battle or nil, honor = battle and 0 or nil, rank = battle and 0 or nil,
 	}
 end
 
-local function HasLoot(v) return v.coin > 0 or v.loot > 0 or v.vendor > 0 or ns.Rep.Farmed(v) end
+local function HasLoot(v)
+	-- (a match played to the end is worth an entry even if it brought nothing)
+	if v.kind == "battle" and (v.honor > 0 or v.rank > 0 or v.over and v.active >= 60) then return true end
+	return v.coin > 0 or v.loot > 0 or v.vendor > 0 or ns.Rep.Farmed(v)
+end
 
 -- Joins a run with its continuation, if it has one
 local function Whole(v)
@@ -178,13 +190,14 @@ local function Close(v)
 	Crop(v)
 	local settings = ns.db.settings
 	if not HasLoot(v) or v.active < settings.minTime then return nil end
-	if S.Income(v) < settings.minValue * 10000 and not ns.Rep.Farmed(v) then return nil end
+	if S.Income(v) < settings.minValue * 10000 and v.kind ~= "battle" and not ns.Rep.Farmed(v) then return nil end
 	local function Filled(t) return t and next(t) and t or nil end
 	local e = {
 		id = v.id, kind = v.kind, key = v.key, char = v.char, level = v.level, start = v.start, stop = v.stop,
 		total = max(v.total, v.active), active = v.active, coin = v.coin, loot = v.loot, vendor = v.vendor,
 		quest = v.quest, repair = v.repair, use = v.use, used = Filled(v.used), xp = v.xp, kills = v.kills, deaths = v.deaths,
 		rep = Filled(v.rep), irep = Filled(v.irep), paid = Filled(v.paid), give = Filled(v.give), wait = v.wait, rp = v.rp, bosses = #v.bosses > 0 and v.bosses or nil,
+		honor = v.honor, rank = v.rank, result = v.result,
 		grp = v.grp, label = v.label, note = v.note, log = S.Pack(v.b),
 	}
 	-- (the comparison needs the average without this entry)
@@ -242,6 +255,7 @@ local function IsDead() return ns.Plain(UnitIsDeadOrGhost("player")) and true or
 -- way back takes. Alive again elsewhere (spirit healer), it still has the grace period of a zone:
 -- `free` is when that began, the clock stands from then on. Returns true to keep the visit.
 local function Holds(v, place, now)
+	if v.kind == "battle" then return false end
 	local dead = IsDead()
 	if not v.died and not dead then return false end
 	v.died, v.out = true, true
@@ -257,7 +271,7 @@ local function Holds(v, place, now)
 		v.free, v.freeKey = now, place and place.key
 	end
 	-- (inside another instance there is no doubt)
-	return not (place and place.kind == "run") and now - v.free < ns.db.settings.zoneGrace * 60
+	return not (place and place.kind ~= "zone") and now - v.free < ns.db.settings.zoneGrace * 60
 end
 
 -- Compares the place you are at with the running visit. `earned`: something is about to be
@@ -267,7 +281,9 @@ function T.Update(earned)
 	if place == nil then return end
 	local old = T.cur
 	local now = time()
-	if old and place and old.key == place.key then
+	-- (from a finished match straight into the next one on the same battleground)
+	local another = old and old.over and ns.Call(C_PvP.IsMatchComplete) == false
+	if old and place and old.key == place.key and not another then
 		if old.out then
 			-- Back from the graveyard. After a wipe the copy may have got a new number.
 			old.out, old.free, old.freeKey, old.uid = nil, nil, nil, nil
@@ -280,6 +296,7 @@ function T.Update(earned)
 		if Holds(old, place, now) and not (earned and old.free) then return end
 		since = old.free
 		ns.Capture.SettleWear()
+		ns.Capture.Match()
 		if not T.paused and not since then
 			T.Touch() -- (leaving is a sign of life)
 			AddTotal(old, now)
@@ -290,7 +307,8 @@ function T.Update(earned)
 		old.died, old.out, old.free, old.freeKey = nil, nil, nil, nil
 		-- (paused by hand, then a flight within the zone: still paused after the landing)
 		old.held = T.paused and why == "flight" or nil
-		Park(old, since)
+		-- (there is no way back into a battleground)
+		if old.kind == "battle" then Close(old) else Park(old, since) end
 		since = arrived
 	end
 	T.why = why
@@ -347,6 +365,15 @@ function T.SeenCopy(guid)
 		S.AddLock(v.id)
 		Close(first)
 	end
+	Save()
+end
+
+-- The match is over: the clock stops. result: "won", "lost", "draw"
+function T.MatchOver(result)
+	local v = T.cur
+	if not v or v.kind ~= "battle" or v.over then return end
+	T.Touch()
+	v.over, v.result = true, result
 	Save()
 end
 
@@ -414,6 +441,7 @@ function T.Finish()
 	local v = T.cur
 	if not v then return end
 	ns.Capture.SettleWear()
+	ns.Capture.Match()
 	if not T.paused and not v.free then T.Touch(); AddTotal(v, time()) end
 	T.cur, T.paused = nil, false
 	local saved = Close(v)

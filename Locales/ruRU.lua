@@ -17,7 +17,7 @@ for key, text in pairs({
 	CAT_GEAR = "Экипировка", CAT_RECIPE = "Рецепты", CAT_GOODS = "Материалы", CAT_OTHER = "Прочее",
 	BAR_AVERAGE = "Ваше среднее здесь", BAR_SPLIT = "Деньги + добыча", BAR_VENDOR = "По цене торговца", BAR_LIMIT = "Подземелий за час",
 	XP_HOUR = "Опыт/ч", REP_HOUR = "Репутация/ч", FIRST_TIME = "первый визит", PAUSED = "пауза",
-	WHY_FLIGHT = "В полёте", WHY_CITY = "В городе", WHY_PVP = "Игрок против игрока", WHY_IGNORED = "Место не учитывается", WHY_UNKNOWN = "Ожидание...",
+	WHY_FLIGHT = "В полёте", WHY_CITY = "В городе", WHY_PVP = "Арена", WHY_IGNORED = "Место не учитывается", WHY_UNKNOWN = "Ожидание...",
 	PAUSE = "Пауза", RESUME = "Продолжить", FINISH = "Завершить запись", DISCARD = "Отбросить", DISCARD_ASK = "Отбросить текущую запись без сохранения?",
 	SET_LABEL = "Назвать запись", SHARE_MENU = "Поделиться", IGNORE_PLACE = "Никогда не учитывать это место", BAR_SHOW = "Показывать",
 	BAR_COMPACT = "Только одна строка", BAR_LOCK = "Закрепить положение", BAR_AUTOHIDE = "Скрывать, где нет учёта", OPEN_DIARY = "Открыть дневник",
@@ -75,6 +75,10 @@ for key, text in pairs({
 	OWN_PRICES_EMPTY = "Нет. Правый клик по добыче в истории задаёт цену.", OWN_PRICES_HELP = "Клик: изменить. Правый клик: убрать.",
 	IGNORED_PLACES = "Места без учёта", IGNORED_PLACES_EMPTY = "Нет. Города не учитываются никогда.", IGNORED_PLACES_HELP = "Клик: снова учитывать",
 	DELETE_ALL = "Удалить все записи", DELETE_ALL_ASK = "Точно удалить весь дневник?", DELETE_ALL_WORD = "удалить", DELETE_ALL_HINT = "Введите \"%s\" для подтверждения. Это нельзя отменить.",
+
+	-- battlegrounds
+	BATTLES = "Поля боя", RESULT = "Результат", WON = "Победа", LOST = "Поражение", DRAW = "Ничья", LEFT_EARLY = "Бой покинут", HONOR = "Честь", RANK_POINTS = "Очки ранга", BATTLE_IN = "%s за %s",
+	BATTLE_TEXT = "%d из %d выиграно, %s чести/ч, %s очков ранга/ч", TREND_HONOR = "Честь/ч за последние бои", BY_DAYTIME_HONOR = "Честь/ч по времени суток", CARD_BATTLES = "%d PvP",
 
 	-- reputation
 	REP = "Репутация", REP_MORE = "+%d", REP_DIRECT = "Враги и задания",

@@ -254,7 +254,19 @@ C_QuestLog = {
 		return rows
 	end,
 }
-G.factions = { [529] = { "Argent Dawn", 5000 }, [576] = { "Timbermaw Hold", 100 }, [59] = { "Thorium Brotherhood", 0 }, [92] = { "Gelkis Clan Centaur", 500 }, [93] = { "Magram Clan Centaur", 100 } }
+-- battlegrounds
+G.honor, G.points, G.match = 1000, { 3, 500 }, nil -- match: nil = running, else the winner
+C_CurrencyInfo = { GetCurrencyInfo = function(id) return id == 1792 and { quantity = G.honor } or nil end }
+C_MajorFactions = {
+	GetMajorFactionProgressionInfo = function(id) return id == 2800 and G.points and { renownLevel = G.points[1], renownReputationEarned = G.points[2] } or nil end,
+	GetTotalReputationForRenownLevel = function(_, level) return level * 1000 end,
+}
+C_PvP = {
+	IsMatchComplete = function() return G.match ~= nil end,
+	GetScoreInfoByPlayerGuid = function() return { honorableKills = 17 } end,
+}
+function GetBattlefieldArenaFaction() return 1 end
+G.factions = { [2800] = { "PvP Rank Points", 0 }, [529] = { "Argent Dawn", 5000 }, [576] = { "Timbermaw Hold", 100 }, [59] = { "Thorium Brotherhood", 0 }, [92] = { "Gelkis Clan Centaur", 500 }, [93] = { "Magram Clan Centaur", 100 } }
 local STEPS = { { 0, 3000 }, { 3000, 9000 }, { 9000, 21000 }, { 21000, 42000 }, { 42000, 43000 } }
 C_Reputation = {
 	GetFactionDataByID = function(id)
@@ -327,5 +339,7 @@ function G.Loot(id, count, spell)
 	G.Event("CHAT_MSG_LOOT", (count or 1) > 1 and ("You receive loot: %sx%d."):format(G.Link(id), count) or ("You receive loot: %s."):format(G.Link(id)))
 end
 function G.Go(map, name) G.instance = nil G.zone = { map = map, name = name } G.Event("ZONE_CHANGED_NEW_AREA") end
+function G.Battle(id, name) G.match = nil G.instance = { id = id, name = name, type = "pvp" } G.Event("PLAYER_ENTERING_WORLD") end
+function G.MatchEnd(winner) G.match = winner G.Event("PVP_MATCH_COMPLETE", winner, 600) end
 function G.Enter(id, name) G.instance = { id = id, name = name } G.Event("PLAYER_ENTERING_WORLD") end
 return G

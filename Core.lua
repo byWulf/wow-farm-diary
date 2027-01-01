@@ -13,7 +13,7 @@ local DEFAULTS = {
 		quality = { [0] = "vendor", [1] = "market", [2] = "market", [3] = "market", [4] = "market" },
 		timeBase = "active", zoneGrace = 3, runGrace = 20, minTime = 0, minValue = 0, travel = false, keepItems = 2000,
 		bar = true, barScale = 100, compact = false, expanded = false, locked = false, autoHide = false,
-		lines = { average = true, loot = true, vendor = false, costs = true, kills = false, xp = false, rep = true, limit = true, goal = true },
+		lines = { average = true, loot = true, vendor = false, costs = true, kills = false, xp = false, rank = true, rep = true, limit = true, goal = true },
 		chat = true, records = true, sound = true, limitWarning = true, dropAlert = 5,
 	},
 }

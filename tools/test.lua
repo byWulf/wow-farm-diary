@@ -9,7 +9,7 @@ local function Is(what, got, want)
 end
 local ns
 local function Fresh() FarmDiaryDB = nil G.instance, G.combat, G.speed, G.guid, G.group, G.afk, G.taxi, G.dead = nil, false, 0, nil, 1, false, false, false
-	G.zone = { map = 1449, name = "Un'Goro Crater" } G.unloaded = {} G.gear, G.noPrice = {}, nil G.bags = {} G.money = 5000000 G.char = "Tester Example" ns = G.Load() end
+	G.zone = { map = 1449, name = "Un'Goro Crater" } G.unloaded = {} G.gear, G.noPrice, G.match = {}, nil, nil G.bags = {} G.money = 5000000 G.char = "Tester Example" ns = G.Load() end
 local function Reload() G.Event("PLAYER_LOGOUT") ns = G.Load() end
 local function Entries() return ns.db.entries end
 local function Fight(seconds) G.combat = true G.Wait(seconds) G.combat = false end
@@ -290,6 +290,53 @@ do
 	-- the last blow right before leaving belongs to the place you leave
 	Fresh() G.gear = { [5] = { "chest", 100, 100, 50 } } G.Event("BAG_UPDATE_DELAYED") G.Wait(2) Fight(40) G.Loot(12363)
 	Wear(5, 1) G.Go(1450, "Moonglade") G.Wait(2) Is("left behind", ns.Tracker.parked[1].repair, 50) Is("not taken along", Cost(), 0)
+end
+
+-- battlegrounds: honor, rank points, reputation, result; the clock runs the whole match
+do
+	local function Rep(faction, amount) G.Event("CHAT_MSG_COMBAT_FACTION_CHANGE", FACTION_STANDING_INCREASED:format(faction, amount)) end
+	local function Last() local e = Entries()[#Entries()] return e end
+	Fresh() G.honor, G.points = 1000, { 3, 950 }
+	G.instance = { id = 559, name = "Nagrand Arena", type = "arena" } G.Event("PLAYER_ENTERING_WORLD") Is("arena", ns.Tracker.why, "pvp")
+	G.Battle(529, "Arathi Basin") G.Wait(5) local cur = ns.Tracker.cur
+	Is("battle", cur and cur.kind, "battle") Is("clock runs at once", ns.Tracker.IsWaiting(), false)
+	G.Wait(295) G.honor = 1120 Rep("The League of Arathor", 30) G.Wait(300)
+	G.dead = true G.Event("PLAYER_DEAD") G.Wait(20) G.dead = false G.Wait(2)
+	Is("open in the diary", ns.Tracker.Open()[1] == ns.Tracker.cur, true)
+	-- over: rank points across a rank, the scoreboard stays open for a while
+	G.honor, G.points = 1300, { 4, 50 } Rep("PvP Rank Points", 100) G.MatchEnd(1) G.Wait(1)
+	for _, tab in ipairs({ "TAB_OVERVIEW", "TAB_HISTORY", "TAB_PLACES" }) do ns.UI.Open(tab) end
+	ns.db.settings.expanded = true ns.Bar.Update() ns.db.settings.expanded = false ns.Bar.Update()
+	Is("window shows honor", FarmDiaryBar.rate.text:find("300 Honor", 1, true) ~= nil, true)
+	G.Wait(60) local before = #Entries() G.prints = {} G.Go(1453, "Stormwind City") G.Wait(1)
+	Is("written at once", #Entries(), before + 1) local e = Last()
+	Is("result", e.result, "won") Is("honor", e.honor, 300) Is("rank points", e.rank, 100) Is("battle reputation", e.rep["The League of Arathor"], 30)
+	Is("rank points are no reputation", e.rep["PvP Rank Points"], nil) Is("kills", e.kills, 17) Is("battle deaths", e.deaths, 1)
+	Is("time until the end of the match", math.abs(e.active - 622) <= 3, true) Is("with the scoreboard", e.total > 675, true)
+	Is("battle message", (G.prints[#G.prints] or ""):find("Victory in 10", 1, true) ~= nil and G.prints[#G.prints]:find("+100 Rank points", 1, true) ~= nil, true)
+	Is("no colors in the chat", ns.Alerts.Summary(e):find("|c", 1, true), nil)
+	-- lost, nothing earned: still a match. Straight into the next one on the same battleground.
+	G.Battle(529, "Arathi Basin") G.Wait(400) G.MatchEnd(0) G.Wait(5) G.Battle(529, "Arathi Basin") G.Wait(5)
+	Is("lost", Last().result, "lost") Is("next match", ns.Tracker.cur.active < 10, true) Is("not over", ns.Tracker.cur.over, nil)
+	-- reload in the middle, rank points unknown for a moment
+	G.honor = 1350 G.Wait(100) local points = G.points G.points = nil Reload() G.Wait(5) G.points = points G.Wait(5)
+	Is("reload in a match", ns.Tracker.cur.honor, 50) Is("no rank points out of nothing", ns.Tracker.cur.rank, 0)
+	-- dead and out of there: no way back
+	G.dead = true G.Event("PLAYER_DEAD") G.Go(1449, "Un'Goro Crater") G.Wait(3) G.dead = false
+	Is("left early", Last().result, nil) Is("left early, honor", Last().honor, 50) Is("new place", ns.Tracker.cur.key, "z1449")
+	-- entered and left right away: nothing
+	before = #Entries() G.Battle(489, "Warsong Gulch") G.Wait(20) G.Go(1449, "Un'Goro Crater") G.Wait(5) Is("nothing happened", #Entries(), before)
+	-- draw
+	G.Battle(30, "Alterac Valley") G.Wait(90) G.MatchEnd(255) G.Wait(2) G.Go(1449, "Un'Goro Crater") G.Wait(3) Is("draw", Last().result, "draw")
+	-- sums: time in battlegrounds does not lower the gold per hour
+	Fight(400) G.Loot(12363) G.Wait(2) ns.Tracker.Finish()
+	local S, all = ns.Store, ns.Store.Query({}) local gold = S.Sum(S.Query({ kind = "zone" })).rate
+	Is("gold per hour without battles", gold > 0 and S.Sum(all).rate == gold, true)
+	local sum = S.Battles(all) Is("battles", sum.count, 4) Is("battles won", sum.won, 1) Is("battle honor", sum.honor, 350)
+	for _, tip in ipairs(S.Tips({})) do Is("no battle among the gold tips", tip.kind ~= "battle", true) end
+	Is("csv", S.CSV({ e }):find("won,300,100", 1, true) ~= nil, true)
+	ns.UI.filter.period, ns.UI.filter.kind = 0, "battle" ns.UI.Open("TAB_HISTORY") ns.UI.filter.kind = nil ns.UI.Open("TAB_OVERVIEW") ns.UI.Open("TAB_PLACES") ns.UI.Toggle()
+	local a, b = S.Split(e.id, 1) Is("split battle", a.honor + b.honor, 300) local m = S.Merge({ a.id, b.id }) Is("merged battle", m.honor, 300)
 end
 
 -- every cost by itself

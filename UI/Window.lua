@@ -147,7 +147,12 @@ end
 -- Used by several tabs
 ---------------------------------------------------------------------------
 
+local RESULTS = { won = "|cff5fd38d", lost = "|cffff6b6b", draw = "|cffc9b25a" }
+function UI.Result(e) return e.result and RESULTS[e.result] .. L[e.result:upper()] .. "|r" or "|cff777777-|r" end
+
+-- Gold per hour. Battlegrounds show their result instead.
 function UI.Rate(e)
+	if e.kind == "battle" then return UI.Result(e) end
 	if S.Time(e) < 60 then return "|cff777777-|r" end
 	return ns.MoneyShort(S.Rate(e))
 end
@@ -170,6 +175,14 @@ function UI.FactionOptions(first)
 	local options = { { false, first } }
 	for _, name in ipairs(S.Factions(UI.Entries(true))) do options[#options + 1] = { name, name } end
 	return options
+end
+
+function UI.KindOptions() return { { false, L.ALL_KINDS }, { "zone", L.ZONES }, { "run", L.RUNS }, { "battle", L.BATTLES } } end
+
+-- "8 of 12 won, 350 honor/h, 80 rank points/h"
+function UI.BattleText(sum)
+	local function Hour(value) return ns.Group(ns.Round(value * 3600 / math.max(sum.time, 60))) end
+	return L.BATTLE_TEXT:format(sum.won, sum.count, Hour(sum.honor), Hour(sum.rank))
 end
 
 function UI.Date(t) return date(L.DATE_TIME, t) end

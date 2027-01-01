@@ -171,7 +171,8 @@ end, function()
 	cards[3].value:SetText(ns.Duration(sum.time))
 	cards[3].more:SetText(#list > 0 and L.CARD_AVERAGE:format(ns.Duration(sum.time / #list)) or "")
 	cards[4].value:SetText(ns.Group(#list))
-	cards[4].more:SetText(L.CARD_RUNS:format(runs, #list - runs))
+	local battles = S.Battles(list).count
+	cards[4].more:SetText(L.CARD_RUNS:format(runs, #list - runs - battles) .. (battles > 0 and ", " .. L.CARD_BATTLES:format(battles) or ""))
 
 	local bars = {}
 	local days = UI.filter.period == 0 and 30 or math.max(UI.filter.period, 7)

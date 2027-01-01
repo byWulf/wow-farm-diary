@@ -1,12 +1,13 @@
 # Farm Diary
 
-Keeps a diary of your farming in WoW Forever, all by itself. Every visit to a zone and every dungeon run becomes an entry with gold, time and gold per hour. There is no start button and nothing to forget. Where you loot nothing, there is no entry.
+Keeps a diary of your farming in WoW Forever, all by itself. Every visit to a zone, every dungeon run and every battleground becomes an entry with gold, time and gold per hour. There is no start button and nothing to forget. Where you loot nothing, there is no entry.
 
 ## What it does
 
 **Tracks by itself**
 
 - A new entry for every zone you farm in and for every dungeon run.
+- Battlegrounds: one entry per match with result, honor, rank points, reputation and kills. The clock runs from the arrival to the end of the match. They do not lower your gold per hour.
 - The way back to your body, a trip to a vendor, a `/reload` or a disconnect does not tear a run apart. A reset instance is a new run.
 - Honest time: the clock runs from the first to the last loot, in zones and dungeons alike. Waiting for a respawn in between counts, the way there and back does not.
 - Money, loot, quest gold, repair costs, used food, potions and reagents (each listed with its price), kills, deaths, bosses, experience and reputation.
@@ -56,7 +57,8 @@ Left-click shows or hides the small window, right-click opens the menu with the 
 - Entries of a zone are saved three minutes after you left, those of a dungeon after twenty, in case you come back. They are listed right away. Both times can be changed.
 - While you are dead the entry stays open, however long the way back to your body takes. If you take the spirit healer instead, a new entry begins after three minutes in the zone, or as soon as you loot something there.
 - Repair costs count where your gear loses durability, at the price the game names for it. So a dungeon run carries its own repairs, although you only pay later in town. Paying at the merchant does not count again, a discount there is not considered.
-- Cities, battlegrounds, arenas and flights with a flight master are not tracked. Any other place can be excluded with a right-click.
+- Honor cannot be counted once you carry the maximum the game allows.
+- Cities, arenas and flights with a flight master are not tracked. Any other place can be excluded with a right-click.
 - Different wings of a dungeon are one place for the game. Name an entry to compare a wing or route on its own.
 - The newest 2,000 entries keep their full list of items, older ones keep all totals. This can be changed too.
 

@@ -16,7 +16,7 @@ for key, text in pairs({
 	CAT_GEAR = "Equipo", CAT_RECIPE = "Recetas", CAT_GOODS = "Materiales", CAT_OTHER = "Otros",
 	BAR_AVERAGE = "Tu media aquí", BAR_SPLIT = "Dinero + botín", BAR_VENDOR = "A precio de vendedor", BAR_LIMIT = "Mazmorras esta hora",
 	XP_HOUR = "EXP/h", REP_HOUR = "Reputación/h", FIRST_TIME = "primera visita", PAUSED = "en pausa",
-	WHY_FLIGHT = "En vuelo", WHY_CITY = "En una ciudad", WHY_PVP = "Jugador contra jugador", WHY_IGNORED = "Lugar ignorado", WHY_UNKNOWN = "Esperando...",
+	WHY_FLIGHT = "En vuelo", WHY_CITY = "En una ciudad", WHY_PVP = "Arena", WHY_IGNORED = "Lugar ignorado", WHY_UNKNOWN = "Esperando...",
 	PAUSE = "Pausar", RESUME = "Reanudar", FINISH = "Terminar la entrada ahora", DISCARD = "Descartar", DISCARD_ASK = "¿Descartar la entrada en curso sin guardarla?",
 	SET_LABEL = "Poner nombre", SHARE_MENU = "Compartir", IGNORE_PLACE = "No registrar nunca este lugar", BAR_SHOW = "Mostrar",
 	BAR_COMPACT = "Solo una línea", BAR_LOCK = "Bloquear posición", BAR_AUTOHIDE = "Ocultar donde no se registra nada", OPEN_DIARY = "Abrir el diario",
@@ -74,6 +74,10 @@ for key, text in pairs({
 	OWN_PRICES_EMPTY = "Ninguno. Clic derecho en el botín del historial para fijar un precio.", OWN_PRICES_HELP = "Clic: cambiar. Clic derecho: quitar.",
 	IGNORED_PLACES = "Lugares no registrados", IGNORED_PLACES_EMPTY = "Ninguno. Las ciudades nunca se registran.", IGNORED_PLACES_HELP = "Clic: volver a registrar",
 	DELETE_ALL = "Borrar todas las entradas", DELETE_ALL_ASK = "¿Borrar de verdad todo el diario?", DELETE_ALL_WORD = "borrar", DELETE_ALL_HINT = "Escribe \"%s\" para confirmar. No se puede deshacer.",
+
+	-- battlegrounds
+	BATTLES = "Campos de batalla", RESULT = "Resultado", WON = "Victoria", LOST = "Derrota", DRAW = "Empate", LEFT_EARLY = "Abandonado", HONOR = "Honor", RANK_POINTS = "Puntos de rango", BATTLE_IN = "%s en %s",
+	BATTLE_TEXT = "%d de %d ganados, %s honor/h, %s ptos. rango/h", TREND_HONOR = "Honor/h de las últimas partidas", BY_DAYTIME_HONOR = "Honor/h según la hora", CARD_BATTLES = "%d PvP",
 
 	-- reputation
 	REP = "Reputación", REP_MORE = "+%d", REP_DIRECT = "Enemigos y misiones",

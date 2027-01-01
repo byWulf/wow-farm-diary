@@ -40,6 +40,15 @@ for i = 70, 1, -1 do
 		irep = z[1] == "i5" and { [G.factions[529][1]] = math.random(20, 200) } or nil,
 		bosses = z[3] == "run" and { { "Baron Rivendare", 700 } } or nil }
 end
+local bg = de and { { "i529", "Arathibecken" }, { "i2997", "Darkspear-Inseln" } } or { { "i529", "Arathi Basin" }, { "i2997", "Darkspear Islands" } }
+local guard = de and "Der Bund von Arathor" or "The League of Arathor"
+for i = 1, 14 do
+	local z, start, active, won = bg[i % 2 + 1], G.now - i * 40000, math.random(500, 1500), i % 3 == 0
+	ns.db.places[z[1]] = { name = z[2], kind = "battle" }
+	ns.db.entries[#ns.db.entries + 1] = { id = 1100 - i, kind = "battle", key = z[1], char = "Tester Example", level = 60, start = start, stop = start + active + 40, total = active + 40, active = active,
+		coin = 0, loot = 0, vendor = 0, quest = 0, repair = 0, use = i % 4 == 0 and 9000 or 0, xp = 0, kills = math.random(5, 40), deaths = math.random(0, 6), grp = 15, log = "0@" .. active .. "$0", rp = true,
+		honor = math.random(90, 420), rank = won and 100 or 25, result = won and "won" or (i == 7 and "draw" or "lost"), rep = { [guard] = math.random(20, 160) } }
+end
 table.sort(ns.db.entries, function(a, b) return a.start < b.start end)
 ns.db.nextID = 2000
 ns.db.goal = { mode = "balance", amount = 10000000 }
@@ -52,6 +61,11 @@ G.Loot(12843, 3) G.Loot(273050, 4) for _ = 1, 3 do G.Event("CHAT_MSG_COMBAT_FACT
 G.Wait(3) G.Event("QUEST_TURNED_IN", 5402, 0, 0) G.Event("CHAT_MSG_COMBAT_FACTION_CHANGE", FACTION_STANDING_INCREASED:format(G.factions[529][1], 25)) G.Wait(3)
 ns.Tracker.cur.repair, ns.Tracker.cur.use = 4200, 36900 ns.Store.AddUsed(ns.Tracker.cur, 13446, 3, 36000) ns.Store.AddUsed(ns.Tracker.cur, 14047, 5, 900)
 ns.UI.filter.period = 30
+if arg[3] == "battle" or arg[4] == "battle" then
+	if tab ~= "bar" then ns.UI.filter.kind = "battle" end
+	G.Battle(529, bg[1][2]) G.Wait(400) G.honor, G.points = G.honor + 320, { 3, 600 }
+	G.Event("CHAT_MSG_COMBAT_FACTION_CHANGE", FACTION_STANDING_INCREASED:format(guard, 120)) G.MatchEnd(1) G.Wait(2)
+end
 local root
 if tab == "bar" then
 	local mode = arg[3]

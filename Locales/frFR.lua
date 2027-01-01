@@ -16,7 +16,7 @@ for key, text in pairs({
 	CAT_GEAR = "Équipement", CAT_RECIPE = "Recettes", CAT_GOODS = "Artisanat", CAT_OTHER = "Autres",
 	BAR_AVERAGE = "Votre moyenne ici", BAR_SPLIT = "Argent + butin", BAR_VENDOR = "Au prix marchand", BAR_LIMIT = "Donjons cette heure",
 	XP_HOUR = "XP/h", REP_HOUR = "Réputation/h", FIRST_TIME = "première visite", PAUSED = "pause",
-	WHY_FLIGHT = "En vol", WHY_CITY = "En ville", WHY_PVP = "Joueur contre joueur", WHY_IGNORED = "Lieu ignoré", WHY_UNKNOWN = "En attente...",
+	WHY_FLIGHT = "En vol", WHY_CITY = "En ville", WHY_PVP = "Arène", WHY_IGNORED = "Lieu ignoré", WHY_UNKNOWN = "En attente...",
 	PAUSE = "Pause", RESUME = "Reprendre", FINISH = "Terminer l'entrée maintenant", DISCARD = "Abandonner", DISCARD_ASK = "Abandonner l'entrée en cours sans l'enregistrer ?",
 	SET_LABEL = "Nommer cette entrée", SHARE_MENU = "Partager", IGNORE_PLACE = "Ne jamais suivre ce lieu", BAR_SHOW = "Afficher",
 	BAR_COMPACT = "Une seule ligne", BAR_LOCK = "Verrouiller la position", BAR_AUTOHIDE = "Masquer là où rien n'est suivi", OPEN_DIARY = "Ouvrir le journal",
@@ -74,6 +74,10 @@ for key, text in pairs({
 	OWN_PRICES_EMPTY = "Aucun. Clic droit sur le butin dans l'historique pour fixer un prix.", OWN_PRICES_HELP = "Clic : modifier. Clic droit : supprimer.",
 	IGNORED_PLACES = "Lieux non suivis", IGNORED_PLACES_EMPTY = "Aucun. Les villes ne sont jamais suivies.", IGNORED_PLACES_HELP = "Clic : suivre de nouveau",
 	DELETE_ALL = "Supprimer toutes les entrées", DELETE_ALL_ASK = "Vraiment supprimer tout le journal ?", DELETE_ALL_WORD = "supprimer", DELETE_ALL_HINT = "Tapez « %s » pour confirmer. Irréversible.",
+
+	-- battlegrounds
+	BATTLES = "Champs de bataille", RESULT = "Résultat", WON = "Victoire", LOST = "Défaite", DRAW = "Match nul", LEFT_EARLY = "Quitté", HONOR = "Honneur", RANK_POINTS = "Points de rang", BATTLE_IN = "%s en %s",
+	BATTLE_TEXT = "%d gagnés sur %d, %s honneur/h, %s pts de rang/h", TREND_HONOR = "Honneur/h des derniers matchs", BY_DAYTIME_HONOR = "Honneur/h selon l'heure", CARD_BATTLES = "%d PvP",
 
 	-- reputation
 	REP = "Réputation", REP_MORE = "+%d", REP_DIRECT = "Ennemis et quêtes",

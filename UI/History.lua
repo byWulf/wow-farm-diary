@@ -81,6 +81,10 @@ local function Compare(a, b)
 	Row(L.COIN, a.coin, b.coin, ns.MoneyShort)
 	Row(L.LOOT, a.loot, b.loot, ns.MoneyShort)
 	Row(L.COSTS, a.repair + a.use, b.repair + b.use, ns.MoneyShort)
+	if a.honor or b.honor then
+		Row(L.HONOR, a.honor or 0, b.honor or 0, ns.Group)
+		Row(L.RANK_POINTS, a.rank or 0, b.rank or 0, ns.Group)
+	end
 	Row(L.KILLS, a.kills, b.kills, tostring)
 	Row(L.XP, a.xp, b.xp, ns.Group)
 	local repA, repB = S.Rep(a), S.Rep(b)
@@ -293,6 +297,10 @@ local function FillDetail(e)
 		{ L.VERSUS, count >= 2 and S.Time(e) >= 60 and ns.Delta(S.Rate(e), average) or "-" },
 		{ L.GROUP, (e.grp or 1) > 1 and tostring(e.grp) or L.SOLO },
 	}
+	if e.kind == "battle" then
+		local function Hour(value) return ns.Group(value) .. (S.Time(e) >= 60 and value > 0 and " |cff999999" .. L.PER_HOUR:format(ns.Round(value * 3600 / S.Time(e))) .. "|r" or "") end
+		values[2], values[8], values[11] = { L.RESULT, UI.Result(e) }, { L.RANK_POINTS, Hour(e.rank) }, { L.HONOR, Hour(e.honor) }
+	end
 	for index, row in ipairs(detail.rows) do
 		row.name:SetText(values[index][1])
 		row.value:SetText(values[index][2])
@@ -356,9 +364,7 @@ UI.AddTab("TAB_HISTORY", function(page)
 	controls.period:SetPoint("TOPLEFT", 0, 0)
 	controls.char = UI.CharDropdown(page, 140)
 	controls.char:SetPoint("LEFT", controls.period, "RIGHT", 5, 0)
-	controls.kind = W.Dropdown(page, 118, function()
-		return { { false, L.ALL_KINDS }, { "zone", L.ZONES }, { "run", L.RUNS } }
-	end, function() return UI.filter.kind or false end, function(value) UI.filter.kind = value or nil UI.Refresh() end)
+	controls.kind = W.Dropdown(page, 118, UI.KindOptions, function() return UI.filter.kind or false end, function(value) UI.filter.kind = value or nil UI.Refresh() end)
 	controls.kind:SetPoint("LEFT", controls.char, "RIGHT", 5, 0)
 	controls.place = W.Dropdown(page, 168, PlaceOptions, function() return UI.filter.key or false end,
 		function(value) UI.filter.key = value or nil UI.Refresh() end)
@@ -453,7 +459,12 @@ end, function()
 	list:SetShown(not withRep)
 	repList:SetShown(withRep)
 	;(withRep and repList or list):Set(entries, true)
-	sumText:SetText(L.SUM:format(sum.count, ns.Duration(sum.time), ns.MoneyShort(sum.net), ns.MoneyShort(sum.rate)))
+	local battles = S.Battles(entries)
+	if battles.count > 0 and battles.count == #entries then
+		sumText:SetText(L.ENTRIES .. ": " .. #entries .. ", " .. ns.Duration(battles.time) .. ", " .. UI.BattleText(battles))
+	else
+		sumText:SetText(L.SUM:format(sum.count, ns.Duration(sum.time), ns.MoneyShort(sum.net), ns.MoneyShort(sum.rate)))
+	end
 	local ids = #Marked()
 	controls.compare:SetEnabled(ids == 2)
 	controls.merge:SetEnabled(ids >= 2)
