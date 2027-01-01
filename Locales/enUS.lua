@@ -74,7 +74,7 @@ local L = {
 	MODE_MARKET = "Auction house", MODE_VENDOR = "Vendor", SET_GREEN = "Green weapons and armor", SET_GREEN_TIP = "Often hard to sell, so the vendor price is closer to the truth.",
 	SET_CUT = "Subtract auction house cut (5%)", SET_CUT_TIP = "Items never count less than the vendor pays.",
 	SET_QUESTS = "Count quest gold", SET_QUESTS_TIP = "Quest gold alone never creates an entry.",
-	SET_COSTS = "Subtract costs", SET_COSTS_TIP = "Repairs are shared among the entries since the last repair. Food, potions and ammunition count when used.",
+	SET_COSTS = "Subtract costs", SET_COSTS_TIP = "Repairs count where your gear loses durability, not when you pay the merchant. Food, potions and ammunition count when used.",
 	SOURCES_FOUND = "Price addons found: %s", SOURCES_NONE = "No price addon found: everything counts at vendor prices. TradeSkillMaster and Auctionator are supported.",
 	SET_VALUE_HINT = "The value is fixed when you loot. Changes here affect the running entry and new ones. Selling later does not count again.",
 	SET_TRACK = "Tracking", SET_TIME = "Gold/h by", SET_TIME_TIP = "Farming runs from the first to the last loot, waiting in between included. Total also has the time before and after.",

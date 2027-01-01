@@ -279,6 +279,7 @@ function T.Update(earned)
 	if old then
 		if Holds(old, place, now) and not (earned and old.free) then return end
 		since = old.free
+		ns.Capture.SettleWear()
 		if not T.paused and not since then
 			T.Touch() -- (leaving is a sign of life)
 			AddTotal(old, now)
@@ -392,6 +393,7 @@ end
 function T.TogglePause()
 	local v = T.cur
 	if not v then return end
+	ns.Capture.SettleWear()
 	local now = time()
 	if T.paused then
 		T.paused = false
@@ -411,6 +413,7 @@ end
 function T.Finish()
 	local v = T.cur
 	if not v then return end
+	ns.Capture.SettleWear()
 	if not T.paused and not v.free then T.Touch(); AddTotal(v, time()) end
 	T.cur, T.paused = nil, false
 	local saved = Close(v)
@@ -453,6 +456,7 @@ function T.InstanceReset(name)
 	CloseParked(Fits)
 	local v = T.cur
 	if v and v.out and Fits(v) then
+		ns.Capture.SettleWear()
 		if not T.paused and not v.free then T.Touch(); AddTotal(v, time()) end
 		T.cur, T.paused = nil, false
 		Close(v)
@@ -492,6 +496,7 @@ function T.Load()
 end
 
 function T.Logout()
+	ns.Capture.SettleWear()
 	if T.cur and not T.paused and not T.cur.free then
 		T.Touch()
 		AddTotal(T.cur, time())

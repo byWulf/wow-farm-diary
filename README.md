@@ -9,7 +9,7 @@ Keeps a diary of your farming in WoW Forever, all by itself. Every visit to a zo
 - A new entry for every zone you farm in and for every dungeon run.
 - The way back to your body, a trip to a vendor, a `/reload` or a disconnect does not tear a run apart. A reset instance is a new run.
 - Honest time: the clock runs from the first to the last loot, in zones and dungeons alike. Waiting for a respawn in between counts, the way there and back does not.
-- Money, loot, quest gold, repairs, used food, potions and reagents (each listed with its price), kills, deaths, bosses, experience and reputation.
+- Money, loot, quest gold, repair costs, used food, potions and reagents (each listed with its price), kills, deaths, bosses, experience and reputation.
 
 **Values your loot**
 
@@ -55,6 +55,7 @@ Left-click shows or hides the small window, right-click opens the menu with the 
 - Questie is optional. Without it only the reputation reported by the game counts. Its database is read a few seconds after the login, old entries are completed then.
 - Entries of a zone are saved three minutes after you left, those of a dungeon after twenty, in case you come back. They are listed right away. Both times can be changed.
 - While you are dead the entry stays open, however long the way back to your body takes. If you take the spirit healer instead, a new entry begins after three minutes in the zone, or as soon as you loot something there.
+- Repair costs count where your gear loses durability, at the price the game names for it. So a dungeon run carries its own repairs, although you only pay later in town. Paying at the merchant does not count again, a discount there is not considered.
 - Cities, battlegrounds, arenas and flights with a flight master are not tracked. Any other place can be excluded with a right-click.
 - Different wings of a dungeon are one place for the game. Name an entry to compare a wing or route on its own.
 - The newest 2,000 entries keep their full list of items, older ones keep all totals. This can be changed too.

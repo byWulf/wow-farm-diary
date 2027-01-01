@@ -58,7 +58,7 @@ for key, text in pairs({
 	MODE_MARKET = "Casa de leilões", MODE_VENDOR = "Mercador", SET_GREEN = "Armas e armaduras verdes", SET_GREEN_TIP = "Costumam ser difíceis de vender, o preço do mercador é mais realista.",
 	SET_CUT = "Descontar taxa do leilão (5%)", SET_CUT_TIP = "Um item nunca conta menos do que o mercador paga.",
 	SET_QUESTS = "Contar ouro de missões", SET_QUESTS_TIP = "Ouro de missões sozinho nunca cria um registro.",
-	SET_COSTS = "Descontar custos", SET_COSTS_TIP = "Reparos são divididos entre os registros desde o último reparo. Comida, poções e munição contam ao usar.",
+	SET_COSTS = "Descontar custos", SET_COSTS_TIP = "Reparos contam onde seu equipamento perde durabilidade, não ao pagar o vendedor. Comida, poções e munição contam ao usar.",
 	SOURCES_FOUND = "Addons de preço: %s", SOURCES_NONE = "Nenhum addon de preço: tudo conta a preço de mercador. TradeSkillMaster e Auctionator são compatíveis.",
 	SET_VALUE_HINT = "O valor é fixado ao saquear. Mudanças afetam o registro atual e os novos. Vender depois não conta de novo.",
 	SET_TRACK = "Registro", SET_TIME = "Ouro/h por", SET_TIME_TIP = "Farm vai do primeiro ao último saque, com a espera no meio. Total inclui também o tempo antes e depois.",

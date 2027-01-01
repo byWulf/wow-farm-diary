@@ -67,7 +67,7 @@ for key, text in pairs({
 	MODE_MARKET = "Auktionshaus", MODE_VENDOR = "Händler", SET_GREEN = "Grüne Waffen und Rüstung", SET_GREEN_TIP = "Oft schwer zu verkaufen, darum ist der Händlerpreis ehrlicher.",
 	SET_CUT = "Auktionshausgebühr abziehen (5 %)", SET_CUT_TIP = "Gegenstände zählen nie weniger, als der Händler zahlt.",
 	SET_QUESTS = "Questgold mitzählen", SET_QUESTS_TIP = "Questgold allein erzeugt nie einen Eintrag.",
-	SET_COSTS = "Kosten abziehen", SET_COSTS_TIP = "Reparaturen werden auf die Einträge seit der letzten Reparatur verteilt. Essen, Tränke und Munition zählen beim Verbrauch.",
+	SET_COSTS = "Kosten abziehen", SET_COSTS_TIP = "Reparaturen zählen dort, wo deine Ausrüstung Haltbarkeit verliert, nicht erst beim Händler. Essen, Tränke und Munition zählen beim Verbrauch.",
 	SOURCES_FOUND = "Gefundene Preis-Addons: %s", SOURCES_NONE = "Kein Preis-Addon gefunden, alles zählt zum Händlerpreis. Unterstützt werden TradeSkillMaster und Auctionator.",
 	SET_VALUE_HINT = "Der Wert wird beim Looten festgehalten. Änderungen gelten für den laufenden und neue Einträge. Späteres Verkaufen zählt nicht noch einmal.",
 	SET_TRACK = "Aufzeichnung", SET_TIME = "Gold/h nach", SET_TIME_TIP = "Farmzeit läuft vom ersten bis zum letzten Loot, Wartezeit dazwischen zählt mit. Gesamt enthält auch die Zeit davor und danach.",

@@ -150,7 +150,15 @@ function GetMoney() return G.money end
 G.xp, G.xpMax = 0, 1000
 function UnitXP() return G.xp end
 function UnitXPMax() return G.xpMax end
-function GetRepairAllCost() return G.repair or 0, true end
+-- gear: slot = { guid, durability, full, price of one point }, the same for items in the bags (G.bags[slot].gear)
+G.gear = {}
+function GetInventoryItemDurability(slot) local g = G.gear[slot] if g then return g[2], g[3] end end
+ItemLocation = {
+	CreateFromEquipmentSlot = function(_, slot) return G.gear[slot] end,
+	CreateFromBagAndSlot = function(_, _, slot) return G.bags[slot].gear end,
+}
+local function Bill(g) return { repairCost = not G.noPrice and g[3] > g[2] and (g[3] - g[2]) * g[4] or nil } end
+C_TooltipInfo = { GetInventoryItem = function(_, slot) return Bill(G.gear[slot]) end, GetBagItem = function(_, slot) return Bill(G.bags[slot].gear) end }
 function IsShiftKeyDown() return G.shift or false end
 function IsControlKeyDown() return G.ctrl or false end
 function IsModifiedClick() return false end
@@ -183,6 +191,7 @@ C_Item = {
 	GetItemQualityByID = function(id) return G.items[id] and G.items[id][2] end,
 	GetItemIconByID = function(id) return "icon" .. id end,
 	GetItemSpell = function() return "Use", 1 end,
+	GetItemGUID = function(gear) return gear[1] end,
 	GetItemIDForItemInfo = function(name) for id, i in pairs(G.items) do if i[1] == name then return id end end end,
 	RequestLoadItemDataByID = Nop,
 }
@@ -194,6 +203,7 @@ TSM_API = {
 }
 G.bags = {}
 C_Container = {
+	GetContainerItemDurability = function(_, slot) local g = G.bags[slot] and G.bags[slot].gear if g then return g[2], g[3] end end,
 	GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
 	GetContainerItemInfo = function(_, slot) local i = G.bags[slot] return i and { itemID = i[1], stackCount = i[2], hasLoot = false } end,
 }

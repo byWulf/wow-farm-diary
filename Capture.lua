@@ -269,50 +269,58 @@ end
 -- Costs
 ---------------------------------------------------------------------------
 
-local repairCost, spent = nil, 0 -- while a merchant is open: open repair bill, money spent
+-- Wear: what the repair of your gear will cost is charged where the durability is lost, not where
+-- it is paid. The game tells the price of every item in its tooltip data, without a merchant too.
+-- Items are told apart by their GUID, so changing gear or taking a damaged piece out of the bank
+-- costs nothing. Bags are looked at as well, the spirit healer damages what is in there.
+local worn = {} -- item GUID -> durability at the last look
+local wearQueued
 
-local function ReadRepairCost()
-	return GetRepairAllCost and ns.Call(GetRepairAllCost) or 0
+local function Durability(func, ...)
+	local ok, now, full = pcall(func, ...)
+	if not ok then return nil end
+	now, full = Plain(now), Plain(full)
+	if now and full and full > 0 then return now, full end
 end
 
--- A repair pays for the wear of everything since the last one: it is shared among the running
--- visit and the entries of this character since then, by active time.
-function C.AddRepair(cost)
-	local char, now = ns.db.chars[ns.charKey], time()
-	local since = math.max(char.repaired or 0, now - 12 * 3600)
-	char.repaired = now
-	local shares, whole = {}, 0
-	local function Share(e)
-		if e and e.active > 0 then shares[#shares + 1], whole = e, whole + e.active end
+-- Looks at everything and charges the running visit for what was lost since the last look
+function C.Wear()
+	wearQueued = false
+	local seen, cost = {}, 0
+	local function Look(now, full, location, tooltip, ...)
+		local guid = ns.Call(C_Item.GetItemGUID, location)
+		if not guid then return end
+		local before = worn[guid]
+		if before and now < before then
+			local data = ns.Call(tooltip, ...)
+			local bill = data and Plain(data.repairCost) or 0
+			-- (price not known yet: the loss stays open until the next look)
+			if bill <= 0 then now = before
+			else cost = cost + bill * (before - now) / (full - now) end
+		end
+		seen[guid] = now
 	end
-	Share(T.cur)
-	for _, v in ipairs(T.parked) do Share(v) end
-	local entries = ns.db.entries
-	for index = #entries, 1, -1 do
-		local e = entries[index]
-		if e.start < since - 86400 then break end
-		if e.char == ns.charKey and e.stop >= since then Share(e) end
+	for slot = 1, 19 do
+		local now, full = Durability(GetInventoryItemDurability, slot)
+		if now then Look(now, full, ItemLocation:CreateFromEquipmentSlot(slot), C_TooltipInfo.GetInventoryItem, "player", slot) end
 	end
-	-- (nothing earned yet anywhere: the running visit takes it)
-	if #shares == 0 then shares[1] = T.cur end
-	local rest = cost
-	for index, e in ipairs(shares) do
-		local part = index == #shares and rest or ns.Round(cost * e.active / whole)
-		e.repair, rest = e.repair + part, rest - part
+	for bag = 0, 5 do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+			local now, full = Durability(C_Container.GetContainerItemDurability, bag, slot)
+			if now then Look(now, full, ItemLocation:CreateFromBagAndSlot(bag, slot), C_TooltipInfo.GetBagItem, bag, slot) end
+		end
 	end
-	S.Changed()
+	worn = seen
+	if cost > 0 and Active() then T.cur.repair = T.cur.repair + ns.Round(cost) end
 end
 
--- The bill shrank and money is gone: that was a repair. The two messages arrive in either order.
--- (Guild money leaves your own untouched.)
-local function CheckRepair()
-	if not repairCost then return end
-	local left = ReadRepairCost()
-	local paid = repairCost - left
-	if paid > 0 and spent >= paid - 1 then
-		spent, repairCost = spent - paid, left
-		C.AddRepair(paid)
-	end
+-- Before the visit changes: charge what has not been looked at yet
+function C.SettleWear() if wearQueued then C.Wear() end end
+
+local function OnWear()
+	if wearQueued then return end
+	wearQueued = true
+	C_Timer.After(0.3, C.SettleWear)
 end
 
 local function OnMoney()
@@ -325,9 +333,6 @@ local function OnMoney()
 			AddCoin(change)
 			gain = 0
 		end
-	elseif change < 0 and repairCost then
-		spent = spent - change
-		CheckRepair()
 	end
 end
 
@@ -366,6 +371,7 @@ end
 local bagsQueued
 local function CheckBags()
 	bagsQueued = false
+	C.Wear() -- (new items, and those that came back from the bank)
 	local before = bags
 	bags = CountUsable()
 	if not before or not Active() or Busy() or GetTime() - destroyed < 2 then return end
@@ -452,13 +458,6 @@ local function Window(name, open)
 	return function()
 		if open then windows[name] = true
 		else windows[name], windowsClosed = nil, GetTime() end
-		if name == "merchant" then
-			if open then
-				repairCost, spent = ReadRepairCost(), 0
-			else
-				C_Timer.After(0.7, function() if not windows.merchant then CheckRepair(); repairCost = nil end end)
-			end
-		end
 	end
 end
 
@@ -477,7 +476,7 @@ local handlers = {
 	end,
 	UNIT_SPELLCAST_SUCCEEDED = OnSpell,
 	BAG_UPDATE_DELAYED = OnBags,
-	UPDATE_INVENTORY_DURABILITY = CheckRepair,
+	UPDATE_INVENTORY_DURABILITY = OnWear,
 	PLAYER_XP_UPDATE = OnXP,
 	CHAT_MSG_COMBAT_FACTION_CHANGE = OnReputation,
 	PARTY_KILL = OnKill,

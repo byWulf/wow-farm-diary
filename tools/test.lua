@@ -9,7 +9,7 @@ local function Is(what, got, want)
 end
 local ns
 local function Fresh() FarmDiaryDB = nil G.instance, G.combat, G.speed, G.guid, G.group, G.afk, G.taxi, G.dead = nil, false, 0, nil, 1, false, false, false
-	G.zone = { map = 1449, name = "Un'Goro Crater" } G.unloaded = {} G.repair = 0 G.bags = {} G.money = 5000000 G.char = "Tester Example" ns = G.Load() end
+	G.zone = { map = 1449, name = "Un'Goro Crater" } G.unloaded = {} G.gear, G.noPrice = {}, nil G.bags = {} G.money = 5000000 G.char = "Tester Example" ns = G.Load() end
 local function Reload() G.Event("PLAYER_LOGOUT") ns = G.Load() end
 local function Entries() return ns.db.entries end
 local function Fight(seconds) G.combat = true G.Wait(seconds) G.combat = false end
@@ -252,9 +252,45 @@ G.Event("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Argent Dawn increased
 G.bags = { { 13446, 4 } } G.Event("BAG_UPDATE_DELAYED") G.Wait(2) Is("potion used", ns.Tracker.cur.use, 12000)
 G.Event("MERCHANT_SHOW") G.bags = {} G.Event("BAG_UPDATE_DELAYED") G.Wait(2) Is("sold, not used", ns.Tracker.cur.use, 12000)
 G.Event("MERCHANT_CLOSED") G.Wait(3)
-G.repair = 8000 G.Event("MERCHANT_SHOW") G.repair = 0 G.money = G.money - 8000 G.Event("PLAYER_MONEY") Is("repair", ns.Tracker.cur.repair, 8000)
-G.Event("MERCHANT_CLOSED") G.Wait(3)
 ns.Tracker.Finish() Is("quest gold alone is no entry", #Entries(), 0)
+
+-- repairs are charged where the durability is lost
+do
+	local function Wear(slot, points) G.gear[slot][2] = G.gear[slot][2] - points G.Event("UPDATE_INVENTORY_DURABILITY") end
+	local function Cost() return ns.Tracker.cur.repair end
+	G.gear = {}
+	Fresh() G.gear = { [5] = { "chest", 80, 100, 50 }, [16] = { "staff", 100, 100, 200 } } G.Event("BAG_UPDATE_DELAYED") G.Wait(2)
+	Is("old damage is free", Cost(), 0)
+	Wear(5, 1) G.Wait(1) Is("one point", Cost(), 50)
+	Wear(5, 2) Wear(16, 1) G.Wait(1) Is("two items", Cost(), 50 + 100 + 200)
+	G.noPrice = true Wear(16, 1) G.Wait(1) Is("price not known", Cost(), 350) G.noPrice = nil
+	Wear(16, 1) G.Wait(1) Is("made up later", Cost(), 350 + 400)
+	-- other gear: from the bag, from the bank
+	G.bags = { { 11815, 1, gear = { "old chest", 10, 100, 70 } } } G.Event("BAG_UPDATE_DELAYED") G.Wait(2)
+	G.gear[5], G.bags[1].gear = G.bags[1].gear, G.gear[5] G.Event("UPDATE_INVENTORY_DURABILITY") G.Wait(1) Is("changed gear", Cost(), 750)
+	G.bags[1].gear[2] = G.bags[1].gear[2] - 25 G.Event("UPDATE_INVENTORY_DURABILITY") G.Wait(1) Is("spirit healer damages the bags", Cost(), 750 + 25 * 50)
+	-- the merchant: cheaper there, paid, nothing counts again
+	G.Event("MERCHANT_SHOW") G.gear[5][4] = 60 G.Event("UPDATE_INVENTORY_DURABILITY") G.Wait(1)
+	G.gear[5][2], G.gear[16][2], G.bags[1].gear[2] = 100, 100, 100 G.money = G.money - 9000 G.Event("PLAYER_MONEY") G.Event("UPDATE_INVENTORY_DURABILITY") G.Wait(1)
+	G.Event("MERCHANT_CLOSED") G.gear[5][4] = 70 G.Event("UPDATE_INVENTORY_DURABILITY") G.Wait(3) Is("paying is free", Cost(), 2000)
+	Wear(5, 1) G.Wait(1) Is("and on it goes", Cost(), 2070)
+	-- paused
+	ns.Tracker.TogglePause() Wear(5, 5) ns.Tracker.TogglePause() G.Wait(1) Is("paused", Cost(), 2070)
+	Wear(5, 1) ns.Tracker.TogglePause() G.Wait(1) Is("just before the pause", Cost(), 2140) ns.Tracker.TogglePause()
+	Reload() G.Wait(2) Is("reload", Cost(), 2140)
+	-- a death in a dungeon, repaired in town: the run pays
+	G.Enter(329, "Stratholme") G.Wait(5) G.Loot(12363)
+	Wear(16, 10) G.dead = true G.Event("PLAYER_DEAD") G.Go(1423, "Eastern Plaguelands") G.Wait(5)
+	Is("death in the run", Cost(), 2000) Is("still the run", ns.Tracker.cur.key, "i329")
+	G.dead = false Wear(16, 25) G.Wait(1) Is("spirit healer too", Cost(), 7000)
+	G.Go(1453, "Stormwind City") G.Wait(200) Is("run is over", ns.Tracker.cur, nil)
+	Wear(16, 3) G.Wait(1) G.Event("MERCHANT_SHOW") G.gear[16][2] = 100 G.money = G.money - 7600 G.Event("PLAYER_MONEY") G.Event("UPDATE_INVENTORY_DURABILITY") G.Wait(1) G.Event("MERCHANT_CLOSED")
+	G.Wait(1300) local found for _, e in ipairs(Entries()) do if e.key == "i329" then found = e end end
+	Is("saved with its repairs", found and found.repair, 7000) Is("net", found and ns.Store.Net(found), 247000 - 7000)
+	-- the last blow right before leaving belongs to the place you leave
+	Fresh() G.gear = { [5] = { "chest", 100, 100, 50 } } G.Event("BAG_UPDATE_DELAYED") G.Wait(2) Fight(40) G.Loot(12363)
+	Wear(5, 1) G.Go(1450, "Moonglade") G.Wait(2) Is("left behind", ns.Tracker.parked[1].repair, 50) Is("not taken along", Cost(), 0)
+end
 
 -- every cost by itself
 Fresh() G.bags = { { 13446, 5 } } G.Event("BAG_UPDATE_DELAYED") G.Wait(2) Fight(40) G.Loot(12363)

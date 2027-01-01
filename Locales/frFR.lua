@@ -58,7 +58,7 @@ for key, text in pairs({
 	MODE_MARKET = "Hôtel des ventes", MODE_VENDOR = "Marchand", SET_GREEN = "Équipement vert", SET_GREEN_TIP = "Souvent difficile à vendre, le prix marchand est plus réaliste.",
 	SET_CUT = "Déduire la commission de l'HV (5 %)", SET_CUT_TIP = "Un objet ne compte jamais moins que le prix marchand.",
 	SET_QUESTS = "Compter l'or des quêtes", SET_QUESTS_TIP = "L'or des quêtes seul ne crée jamais d'entrée.",
-	SET_COSTS = "Déduire les frais", SET_COSTS_TIP = "Les réparations sont réparties sur les entrées depuis la dernière réparation. Nourriture, potions et munitions comptent à l'usage.",
+	SET_COSTS = "Déduire les frais", SET_COSTS_TIP = "Les réparations comptent là où votre équipement perd de la durabilité, pas au moment de payer le marchand. Nourriture, potions et munitions comptent à l'usage.",
 	SOURCES_FOUND = "Addons de prix trouvés : %s", SOURCES_NONE = "Aucun addon de prix : tout compte au prix marchand. TradeSkillMaster et Auctionator sont pris en charge.",
 	SET_VALUE_HINT = "La valeur est fixée au moment du butin. Les changements concernent l'entrée en cours et les nouvelles. Vendre plus tard ne compte pas une seconde fois.",
 	SET_TRACK = "Suivi", SET_TIME = "Or/h selon", SET_TIME_TIP = "Farm va du premier au dernier butin, attente comprise. Total contient aussi le temps avant et après.",

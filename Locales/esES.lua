@@ -58,7 +58,7 @@ for key, text in pairs({
 	MODE_MARKET = "Subasta", MODE_VENDOR = "Vendedor", SET_GREEN = "Armas y armaduras verdes", SET_GREEN_TIP = "Suelen venderse mal, así que el precio de vendedor es más realista.",
 	SET_CUT = "Restar comisión de subasta (5 %)", SET_CUT_TIP = "Un objeto nunca cuenta menos de lo que paga el vendedor.",
 	SET_QUESTS = "Contar oro de misiones", SET_QUESTS_TIP = "El oro de misiones por sí solo nunca crea una entrada.",
-	SET_COSTS = "Restar gastos", SET_COSTS_TIP = "Las reparaciones se reparten entre las entradas desde la última reparación. Comida, pociones y munición cuentan al usarse.",
+	SET_COSTS = "Restar gastos", SET_COSTS_TIP = "Las reparaciones cuentan donde tu equipo pierde durabilidad, no al pagar al vendedor. Comida, pociones y munición cuentan al usarse.",
 	SOURCES_FOUND = "Addons de precios: %s", SOURCES_NONE = "Sin addon de precios: todo cuenta a precio de vendedor. Se admiten TradeSkillMaster y Auctionator.",
 	SET_VALUE_HINT = "El valor se fija al saquear. Los cambios afectan a la entrada en curso y a las nuevas. Vender después no cuenta otra vez.",
 	SET_TRACK = "Registro", SET_TIME = "Oro/h según", SET_TIME_TIP = "Farmeo va del primer al último botín, con la espera intermedia. Total incluye también el tiempo de antes y después.",
