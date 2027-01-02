@@ -124,7 +124,7 @@ G.Event("ENCOUNTER_END", 345, "Alzzin", 1, 5, 1) G.Event("PLAYER_DEAD")
 G.Go(1444, "Feralas") G.Wait(240)
 G.Enter(429, "Dire Maul") G.Wait(10)
 Is("kept apart until known", ns.Tracker.cur.prev ~= nil, true)
-Is("view adds up", ns.Tracker.View().coin, 12005)
+Is("the old one is not shown as running", ns.Tracker.cur.coin, 0) Is("but still listed", #ns.Tracker.Open() == 1 and ns.Tracker.Open()[1].coin, 12005)
 G.Loot(12363)
 Creature(429, "77")
 Is("joined", ns.Tracker.cur.prev, nil)
@@ -213,6 +213,24 @@ G.Enter(429, "Dire Maul") Fight(30) G.Loot(14047, 2) Creature(429, "2")
 Is("new copy closes the old", #Entries(), 1) Is("old loot", Entries()[1].loot, 247000)
 Is("old time without way", math.abs(Entries()[1].active - 30) <= 2, true)
 Is("new loot", ns.Tracker.cur.loot, 2850) Is("two dungeons used", #ns.db.locks, 2)
+-- back for the next run after almost 20 minutes outside: on its own from the first second
+local function Again()
+	Fresh() G.Enter(429, "Dire Maul") Creature(429, "1") Fight(200) G.Loot(12363) ns.Tracker.SetLabel("first") G.Go(1444, "Feralas") G.Wait(1190) G.Enter(429, "Dire Maul") G.Wait(40)
+end
+Again()
+Is("new run shown alone", ns.Tracker.cur.loot, 0) Is("its own time", ns.Store.Time(ns.Tracker.cur) <= 42, true) Is("no label", ns.Tracker.cur.label, nil)
+Is("old one left", #ns.Tracker.Open() == 1 and ns.Tracker.Open()[1].loot, 247000)
+Creature(429, "2")
+Is("old one saved", #Entries(), 1) Is("its time", math.abs(Entries()[1].active - 30) <= 2, true) Is("its label", Entries()[1].label, "first")
+Is("clock waits for loot", ns.Tracker.IsWaiting() and ns.Tracker.cur.active, 0)
+G.Wait(60) G.Loot(12363) Is("like any first loot", ns.Tracker.cur.active, 30)
+-- the same copy after all, and by hand before that is known
+Again() Creature(429, "1") Is("same copy goes on", ns.Tracker.cur.loot, 247000) Is("keeps its label", ns.Tracker.cur.label, "first") Is("nothing saved", #Entries(), 0)
+Again() G.Loot(14047) ns.Tracker.Finish() Is("finished by hand", #Entries(), 2)
+for _, e in ipairs(Entries()) do if e.loot == 247000 then Is("without the time outside", e.total < 300 and e.stop - e.start < 300, true) end end
+Again() ns.Tracker.Discard() Is("discard spares the old one", #Entries() == 1 and Entries()[1].loot, 247000)
+Again() ns.Tracker.FinishParked(ns.Tracker.cur.prev.id) Is("old one finished by hand", #Entries() == 1 and ns.Tracker.cur.prev, nil)
+Again() Reload() G.Wait(5) Creature(429, "2") Is("after a reload", #Entries() == 1 and ns.Tracker.cur.loot, 0)
 
 -- hidden chat lines: the loot window and the money change step in
 Fresh()

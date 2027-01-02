@@ -185,6 +185,7 @@ local function Whole(v)
 	first.away = 0
 	if v.farmed then first.began, first.farmed = true, first.active + v.farmed end
 	S.Absorb(first, v)
+	first.label = v.label or first.label
 	first.uid, first.seen, first.last = v.uid or first.uid, v.seen, v.last
 	return first
 end
@@ -213,6 +214,20 @@ local function Close(v)
 	if e.wait or not e.rp then ns.Rep.Rescan() end
 	ns.Alerts.Saved(e, average, best, count, v.told == v.coin + v.loot)
 	return e
+end
+
+-- The continuation turned out to be a run of its own
+local function Part(v)
+	local first = v.prev
+	v.prev = nil
+	if not v.farmed then
+		-- (like any other run its clock starts with the first loot)
+		v.began, v.active = nil, 0
+		for _, slice in pairs(v.b) do slice.a = 0 end
+	end
+	S.AddLock(v.id)
+	Close(first)
+	ns.Alerts.Arrived(v)
 end
 
 local function Park(v, since)
@@ -329,10 +344,10 @@ function T.Update(earned)
 		if back and back.kind == "run" then
 			if unsure then
 				-- Same instance or a fresh one? Only a creature can tell (T.SeenCopy). Until then the
-				-- continuation is kept apart.
+				-- continuation is kept apart, on the screen too: you usually come back for a new run.
 				local first = back
 				back = New(place)
-				back.prev, back.began, back.label = first, first.began, first.label
+				back.prev, back.began = first, first.began
 			else
 				back.total = back.total + back.away
 				if Counts(back) then AddActive(back, now, back.away) end
@@ -371,9 +386,7 @@ function T.SeenCopy(guid)
 		T.cur = Whole(v)
 	else
 		-- A new copy: the old run was over when it was left. The way back belongs to neither.
-		v.prev = nil
-		S.AddLock(v.id)
-		Close(first)
+		Part(v)
 	end
 	Save()
 end
@@ -387,36 +400,11 @@ function T.MatchOver(result)
 	Save()
 end
 
--- The combined numbers of a run and its continuation, for display
-local viewCache = {}
-function T.View()
-	local v = T.cur
-	if not v or not v.prev then return v end
-	wipe(viewCache)
-	for key, value in pairs(v) do viewCache[key] = value end
-	for _, field in ipairs({ "total", "active", "coin", "loot", "vendor", "quest", "repair", "use", "xp", "kills", "deaths" }) do
-		viewCache[field] = v[field] + v.prev[field]
-	end
-	viewCache.total = viewCache.total + v.prev.away
-	viewCache.active = viewCache.active + T.LiveActive(v) - v.active + (Counts(v.prev) and v.prev.away or 0)
-	for _, seconds in pairs(v.prev.cut or {}) do viewCache.active = viewCache.active + seconds end
-	viewCache.start = v.prev.start
-	for _, field in ipairs({ "rep", "irep", "paid" }) do
-		local sum = {}
-		for _, part in ipairs({ v.prev, v }) do
-			for faction, amount in pairs(part[field] or {}) do sum[faction] = (sum[faction] or 0) + amount end
-		end
-		viewCache[field] = sum
-	end
-	viewCache.krep = (v.krep or 0) + (v.prev.krep or 0)
-	viewCache.wait = v.wait or v.prev.wait
-	return viewCache
-end
-
--- Visits that are not in the diary yet but will be: the running one first, then the parked ones
+-- Visits that are not in the diary yet but will be: the running one first, then those you left
 function T.Open()
-	local open, live = {}, T.View()
+	local open, live = {}, T.cur
 	if live and HasLoot(live) then open[1] = live end
+	if live and live.prev and HasLoot(live.prev) then open[#open + 1] = live.prev end
 	for index = #T.parked, 1, -1 do
 		if HasLoot(T.parked[index]) then open[#open + 1] = T.parked[index] end
 	end
@@ -450,6 +438,7 @@ end
 function T.Finish()
 	local v = T.cur
 	if not v then return end
+	if v.prev then Part(v) end
 	ns.Capture.SettleWear()
 	ns.Capture.Match()
 	if not T.paused and not v.free then T.Touch(); AddTotal(v, time()) end
@@ -462,12 +451,15 @@ end
 
 -- Writes a parked visit into the diary without waiting for the end of its grace period
 function T.FinishParked(id)
-	CloseParked(function(v) return v.id == id end)
+	local v = T.cur
+	if v and v.prev and v.prev.id == id then Part(v) end
+	CloseParked(function(parked) return parked.id == id end)
 	Save()
 end
 
 function T.Discard()
 	if not T.cur then return end
+	if T.cur.prev then Part(T.cur) end
 	T.cur, T.paused = nil, false
 	T.Update()
 end
@@ -475,7 +467,6 @@ end
 function T.SetLabel(label)
 	if not T.cur then return end
 	T.cur.label = label
-	if T.cur.prev then T.cur.prev.label = label end
 	if ns.Bar then ns.Bar.Update() end
 end
 

@@ -82,7 +82,7 @@ local function Menu(owner)
 			root:CreateButton(L.DISCARD, function() W.Confirm(L.DISCARD_ASK, T.Discard) end)
 			local share = root:CreateButton(L.SHARE_MENU)
 			for _, channel in ipairs(ns.Alerts.CHANNELS) do
-				share:CreateButton(_G[channel[2]] or channel[2], function() ns.Alerts.Share(T.View(), channel[1]) end)
+				share:CreateButton(_G[channel[2]] or channel[2], function() ns.Alerts.Share(T.cur, channel[1]) end)
 			end
 			root:CreateButton(L.IGNORE_PLACE, function() ns.IgnorePlace(v.key) end)
 			root:CreateDivider()
@@ -322,7 +322,7 @@ end
 local peek -- shown by hand although it would hide itself here
 
 function B.Update()
-	local v, settings = T.View(), ns.db.settings
+	local v, settings = T.cur, ns.db.settings
 	B.UpdateBroker(v)
 	if v then peek = nil end
 	if not settings.bar or (settings.autoHide and not v and not peek) then
@@ -433,7 +433,7 @@ function B.StartBroker()
 		end,
 		OnTooltipShow = function(tip)
 			tip:AddLine("Farm Diary", 1, 1, 1)
-			local v = T.View()
+			local v = T.cur
 			if v then tip:AddLine(S.Name(v) .. ": " .. (v.kind == "battle" and Headline(v) or ns.MoneyShort(S.Net(v))) .. ", " .. ns.Duration(S.Time(v))) end
 			tip:AddLine(L.MINIMAP_LEFT, 0.5, 0.75, 0.6)
 			tip:AddLine(L.MINIMAP_RIGHT, 0.5, 0.75, 0.6)
